@@ -1,17 +1,19 @@
 /**
- * API du système de réservation d'installations (Netlify Functions + Netlify Blobs)
+ * API du système de réservation NordCharge (Netlify Functions + Netlify Blobs) — multi-agences
  *
- * Public :  GET  /api/config        POST /api/chercher     POST /api/reserver
- * Agenda :  GET  /api/agenda.ics?cle=…   (abonnement Google Agenda / iPhone / Outlook)
- * Admin  :  GET  /api/admin         POST /api/admin/params
- *           POST /api/admin/statut  POST /api/admin/indispos
+ * Public :  GET  /api/config[?agence=id]   POST /api/chercher   POST /api/reserver
+ * Agenda :  GET  /api/agenda.ics?cle=…[&agence=id]
+ * Admin  :  GET  /api/admin   POST /api/admin/params | statut | indispos | ajouter
  *           (en-tête x-admin = variable d'environnement ADMIN_PASSWORD)
  *
- * Variables d'environnement (Netlify > Site configuration > Environment variables) :
+ * Chaque agence a son adresse, son rayon d'intervention et son propre planning.
+ * Le client est rattaché automatiquement à l'agence la plus proche qui couvre son adresse.
+ *
+ * Variables d'environnement :
  *   ADMIN_PASSWORD   obligatoire : mot de passe de la page /admin
- *   RESEND_API_KEY   optionnel   : pour envoyer les emails (resend.com, gratuit)
- *   EMAIL_FROM       optionnel   : ex. "Mon Entreprise <rdv@mondomaine.fr>"
- *   EMAIL_ADMIN      optionnel   : votre adresse, pour être prévenu de chaque réservation
+ *   RESEND_API_KEY   optionnel   : envoi des emails (resend.com)
+ *   EMAIL_FROM       optionnel   : ex. "NordCharge <rdv@mondomaine.fr>"
+ *   EMAIL_ADMIN      optionnel   : adresse prévenue à chaque réservation (si l'agence n'a pas d'email)
  */
 import { getStore } from '@netlify/blobs';
 import { createHash, timingSafeEqual, randomBytes } from 'node:crypto';
@@ -20,19 +22,26 @@ export const config = { path: '/api/*' };
 
 const TZ = 'Europe/Paris';
 const STATUTS = ['Confirmée', 'Annulée', 'Terminée'];
+
+const CRENEAUX_DEFAUT = [
+  { id: 'matin', nom: 'Matin', horaire: '8h00 – 12h00', cap: 2 },
+  { id: 'aprem', nom: 'Après-midi', horaire: '13h30 – 17h30', cap: 2 },
+];
+const AGENCE_DEFAUT = {
+  id: 'agence', nom: 'Agence', adresse: '', lat: null, lng: null,
+  rayon: 50,             // secteur : km à vol d'oiseau autour de l'agence (0 = pas de limite)
+  telephone: '', email: '',
+  kmMax: 40,             // km max entre deux poses du même jour (0 = pas de limite)
+  mode: 'route',         // 'route' = km par la route, 'vol' = vol d'oiseau
+  jours: [1, 2, 3, 4, 5],// 1 = lundi … 7 = dimanche
+  delai: 2, horizon: 45,
+  creneaux: CRENEAUX_DEFAUT,
+};
 const DEFAUT = {
   entreprise: 'NordCharge',
-  telephone: '',
-  kmMax: 40,             // km max entre deux installations du même jour (0 = pas de limite)
-  mode: 'route',         // 'route' = km par la route, 'vol' = vol d'oiseau
-  depot: '',             // adresse de départ (optionnel)
-  kmDepot: 0,            // km max depuis le dépôt (0 = pas de limite)
-  jours: [1, 2, 3, 4, 5],// 1 = lundi … 7 = dimanche
-  delai: 2,              // jours avant la première date réservable
-  horizon: 45,           // réservable jusqu'à J+45
-  creneaux: [
-    { id: 'matin', nom: 'Matin', horaire: '8h00 – 12h00', cap: 2 },
-    { id: 'aprem', nom: 'Après-midi', horaire: '13h30 – 17h30', cap: 2 },
+  agences: [
+    { ...AGENCE_DEFAUT, id: 'arras', nom: 'Arras', adresse: 'Arras' },
+    { ...AGENCE_DEFAUT, id: 'guines', nom: 'Guînes', adresse: 'Guînes' },
   ],
 };
 
@@ -51,10 +60,31 @@ async function ecrireSi(cle, data, etag) {
   return !!(r && r.modified !== false);
 }
 
+/** Lit les réglages ; convertit l'ancien format (une seule agence) si besoin. */
 async function params() {
   const { data } = await lire('params', {});
-  return { ...DEFAUT, ...data };
+  let P;
+  if (Array.isArray(data.agences) && data.agences.length) {
+    P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: data.agences.map(a => ({ ...AGENCE_DEFAUT, ...a })) };
+  } else if (data.creneaux) { // ancien format : devient l'agence d'Arras
+    const arras = { ...AGENCE_DEFAUT, id: 'arras', nom: 'Arras', adresse: data.depot || 'Arras', rayon: data.kmDepot || 50,
+      telephone: data.telephone || '', kmMax: data.kmMax ?? 40, mode: data.mode || 'route', jours: data.jours || [1, 2, 3, 4, 5],
+      delai: data.delai ?? 2, horizon: data.horizon ?? 45, creneaux: data.creneaux };
+    P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: [arras, { ...structuredClone(DEFAUT.agences[1]), creneaux: data.creneaux }] };
+  } else {
+    P = structuredClone(DEFAUT);
+  }
+  for (const a of P.agences) {
+    if ((a.lat == null || a.lng == null) && a.adresse) {
+      const g = await geocoder(a.adresse).catch(() => null);
+      if (g) { a.lat = g.lat; a.lng = g.lng; }
+    }
+  }
+  return P;
 }
+
+const agenceDe = (P, id) => P.agences.find(a => a.id === id) || null;
+const agenceResa = (P, r) => r.agence || P.agences[0].id; // anciennes réservations : 1re agence
 
 /* ---------------- Utilitaires ---------------- */
 
@@ -73,13 +103,13 @@ const cleIcs = () => sha('ics:' + (process.env.ADMIN_PASSWORD || '')).toString('
 
 const aujourdhui = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
-function datesAutorisees(P) {
+function datesAutorisees(A) {
   const [y, m, d] = aujourdhui().split('-').map(Number);
   const out = [];
-  for (let i = P.delai; i <= P.horizon; i++) {
+  for (let i = A.delai; i <= A.horizon; i++) {
     const t = new Date(Date.UTC(y, m - 1, d + i));
     const u = ((t.getUTCDay() + 6) % 7) + 1;
-    if (P.jours.includes(u)) out.push(t.toISOString().slice(0, 10));
+    if (A.jours.includes(u)) out.push(t.toISOString().slice(0, 10));
   }
   return out;
 }
@@ -114,12 +144,12 @@ function volOiseau(a, b) {
 
 /**
  * Km depuis `point` vers chaque cible. En mode route, une seule requête OSRM
- * pour toutes les cibles proches ; les cibles déjà trop loin à vol d'oiseau sont ignorées
- * (la route est toujours plus longue). En cas de panne : vol d'oiseau × 1,3.
+ * pour toutes les cibles proches ; les cibles déjà trop loin à vol d'oiseau sont ignorées.
+ * En cas de panne : vol d'oiseau × 1,3.
  */
-async function distancesDepuis(point, cibles, P, limite) {
+async function distancesDepuis(point, cibles, mode, limite) {
   const km = cibles.map(c => volOiseau(point, c));
-  if (P.mode === 'vol') return km;
+  if (mode === 'vol') return km;
   const idx = km.map((v, i) => (v <= limite ? i : -1)).filter(i => i >= 0);
   if (!idx.length) return km;
   try {
@@ -137,34 +167,44 @@ async function distancesDepuis(point, cibles, P, limite) {
   return km;
 }
 
-async function dansZone(point, P) {
-  if (!(P.kmDepot > 0) || !P.depot) return true;
-  const d = await geocoder(P.depot).catch(() => null);
-  if (!d) return true;
-  const [km] = await distancesDepuis(d, [point], P, P.kmDepot);
-  return km <= P.kmDepot;
+/**
+ * Agence qui couvre l'adresse : celle demandée si elle la couvre,
+ * sinon la plus proche parmi celles qui la couvrent. null = hors secteur.
+ */
+function choisirAgence(point, P, prefere) {
+  const couvre = P.agences.map(a => {
+    if (a.lat == null || a.lng == null) return { a, km: Infinity, ok: !(a.rayon > 0) };
+    const km = volOiseau(point, a);
+    return { a, km, ok: !(a.rayon > 0) || km <= a.rayon };
+  }).filter(x => x.ok).sort((x, y) => x.km - y.km);
+  if (!couvre.length) return null;
+  return (couvre.find(x => x.a.id === prefere) || couvre[0]).a;
 }
 
 /* ---------------- Règles de disponibilité ---------------- */
 
-/** resasDuJour : réservations actives du jour, chacune avec .km = distance au client. */
-function etatJour(P, iso, resasDuJour, indispos) {
-  const proche = !(P.kmMax > 0) || resasDuJour.every(r => r.km <= P.kmMax);
+/** resasDuJour : réservations actives du jour pour l'agence, chacune avec .km = distance au client. */
+function etatJour(A, iso, resasDuJour, indispos) {
+  const proche = !(A.kmMax > 0) || resasDuJour.every(r => r.km <= A.kmMax);
   const out = {};
-  P.creneaux.forEach(c => {
-    const bloque = indispos.some(x => x.date === iso && (x.creneau === 'tous' || x.creneau === c.id));
+  A.creneaux.forEach(c => {
+    const bloque = indispos.some(x => x.date === iso && (!x.agence || x.agence === A.id) && (x.creneau === 'tous' || x.creneau === c.id));
     const pris = resasDuJour.filter(r => r.creneau === c.id).length;
     out[c.id] = proche && !bloque && pris < c.cap;
   });
   return out;
 }
 
-async function avecDistances(point, resas, P) {
+async function avecDistances(point, resas, A) {
   const avecPos = resas.filter(r => r.lat != null && r.lng != null);
-  if (!(P.kmMax > 0) || !avecPos.length) return resas.map(r => ({ ...r, km: 0 }));
-  const km = await distancesDepuis(point, avecPos, P, P.kmMax);
+  if (!(A.kmMax > 0) || !avecPos.length) return resas.map(r => ({ ...r, km: 0 }));
+  const km = await distancesDepuis(point, avecPos, A.mode, A.kmMax);
   return resas.map(r => { const i = avecPos.indexOf(r); return { ...r, km: i < 0 ? 0 : km[i] }; });
 }
+
+const actives = (P, resas, A, filtre) => resas.filter(r => r.statut !== 'Annulée' && agenceResa(P, r) === A.id && filtre(r));
+const publicCreneaux = A => A.creneaux.map(c => ({ id: c.id, nom: c.nom, horaire: c.horaire }));
+const publicAgence = A => ({ id: A.id, nom: A.nom, telephone: A.telephone });
 
 /* ---------------- Routes publiques ---------------- */
 
@@ -174,20 +214,23 @@ async function routeChercher(body) {
   const P = await params();
   const point = await geocoder(adresse);
   if (!point) return { ok: false, message: 'Adresse introuvable. Vérifiez le numéro, la rue, le code postal et la ville.' };
-  const base = { ok: true, adresse: point.adresse, precise: point.precise, creneaux: publicCreneaux(P) };
-  if (!(await dansZone(point, P))) return { ...base, jours: [], horsZone: true };
-
-  const dates = datesAutorisees(P);
+  const A = choisirAgence(point, P, txt(body.agence, 40));
+  if (!A) {
+    return { ok: true, adresse: point.adresse, precise: point.precise, horsZone: true, jours: [], creneaux: [],
+      agence: null, telephones: P.agences.filter(a => a.telephone).map(publicAgence) };
+  }
+  const dates = datesAutorisees(A);
   const ens = new Set(dates);
   const { data: resas } = await lire('resas', []);
-  const actives = await avecDistances(point, resas.filter(r => r.statut !== 'Annulée' && ens.has(r.date)), P);
+  const duSecteur = await avecDistances(point, actives(P, resas, A, r => ens.has(r.date)), A);
   const { data: indispos } = await lire('indispos', []);
   const jours = [];
   dates.forEach(iso => {
-    const etat = etatJour(P, iso, actives.filter(r => r.date === iso), indispos);
+    const etat = etatJour(A, iso, duSecteur.filter(r => r.date === iso), indispos);
     if (Object.values(etat).some(Boolean)) jours.push({ date: iso, dispo: etat });
   });
-  return { ...base, jours, horsZone: false };
+  return { ok: true, adresse: point.adresse, precise: point.precise, horsZone: false,
+    agence: publicAgence(A), creneaux: publicCreneaux(A), jours };
 }
 
 async function routeReserver(body) {
@@ -201,36 +244,43 @@ async function routeReserver(body) {
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: 'L’adresse email ne semble pas valide.' };
 
   const P = await params();
-  const creneau = P.creneaux.find(c => c.id === creneauId);
-  if (!creneau) return { ok: false, message: 'Créneau inconnu.', reprendre: true };
-  if (!datesAutorisees(P).includes(date)) return { ok: false, message: 'Cette date n’est plus réservable.', reprendre: true };
   const point = await geocoder(adresse);
-  if (!point || !(await dansZone(point, P))) return { ok: false, message: 'Adresse hors de notre zone d’intervention.' };
+  if (!point) return { ok: false, message: 'Adresse introuvable.' };
+  const A = choisirAgence(point, P, txt(f.agence, 40));
+  if (!A) return { ok: false, message: 'Adresse hors de nos secteurs d’intervention.' };
+  if (f.agence && A.id !== f.agence) return { ok: false, message: 'Le secteur a changé, merci de choisir à nouveau un créneau.', reprendre: true };
+  const creneau = A.creneaux.find(c => c.id === creneauId);
+  if (!creneau) return { ok: false, message: 'Créneau inconnu.', reprendre: true };
+  if (!datesAutorisees(A).includes(date)) return { ok: false, message: 'Cette date n’est plus réservable.', reprendre: true };
   const { data: indispos } = await lire('indispos', []);
 
   for (let essai = 0; essai < 4; essai++) {
     const { data: resas, etag } = await lire('resas', []);
-    const duJour = await avecDistances(point, resas.filter(r => r.date === date && r.statut !== 'Annulée'), P);
-    if (!etatJour(P, date, duJour, indispos)[creneau.id]) {
+    const duJour = await avecDistances(point, actives(P, resas, A, r => r.date === date), A);
+    if (!etatJour(A, date, duJour, indispos)[creneau.id]) {
       return { ok: false, message: 'Ce créneau vient d’être pris. Merci d’en choisir un autre.', reprendre: true };
     }
-    const r = {
-      id: randomBytes(8).toString('hex'),
-      ref: 'R' + date.replace(/-/g, '').slice(2) + '-' + randomBytes(3).toString('hex').toUpperCase(),
-      date, creneau: creneau.id, creneauNom: creneau.nom, horaire: creneau.horaire,
-      nom, tel, email, adresse: point.adresse, lat: point.lat, lng: point.lng, remarques,
-      statut: 'Confirmée', creeLe: new Date().toISOString(),
-    };
+    const r = nouvelleResa({ agence: A.id, date, creneau, nom, tel, email, remarques, point, adresse });
     resas.push(r);
     if (await ecrireSi('resas', resas, etag)) {
-      await notifier(P, r).catch(e => console.warn('Email :', e.message));
-      return { ok: true, ref: r.ref, date, creneau: creneau.nom, horaire: creneau.horaire, adresse: point.adresse, email: !!email };
+      await notifier(P, A, r).catch(e => console.warn('Email :', e.message));
+      return { ok: true, ref: r.ref, date, creneau: creneau.nom, horaire: creneau.horaire, adresse: r.adresse,
+        email: !!email, agence: publicAgence(A) };
     }
   }
   return { ok: false, message: 'Le service est très sollicité, réessayez dans un instant.' };
 }
 
-const publicCreneaux = P => P.creneaux.map(c => ({ id: c.id, nom: c.nom, horaire: c.horaire }));
+function nouvelleResa({ agence, date, creneau, nom, tel, email, remarques, point, adresse, parAdmin }) {
+  return {
+    id: randomBytes(8).toString('hex'),
+    ref: 'R' + date.replace(/-/g, '').slice(2) + '-' + randomBytes(3).toString('hex').toUpperCase(),
+    agence, date, creneau: creneau.id, creneauNom: creneau.nom, horaire: creneau.horaire,
+    nom, tel, email, adresse: point ? point.adresse : adresse,
+    lat: point ? point.lat : null, lng: point ? point.lng : null, remarques,
+    statut: 'Confirmée', creeLe: new Date().toISOString(), ...(parAdmin ? { parAdmin: true } : {}),
+  };
+}
 
 /* ---------------- Emails (optionnels, via Resend) ---------------- */
 
@@ -246,19 +296,20 @@ async function envoyer(to, subject, text) {
   if (!r.ok) throw new Error('Resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 
-async function notifier(P, r) {
+async function notifier(P, A, r) {
   const jour = r.date.split('-').reverse().join('/');
   const lignes = [
-    'Référence : ' + r.ref, 'Date : ' + jour + ' – ' + r.creneauNom + ' (' + r.horaire + ')',
+    'Agence : ' + A.nom, 'Référence : ' + r.ref, 'Date : ' + jour + ' – ' + r.creneauNom + ' (' + r.horaire + ')',
     'Client : ' + r.nom, 'Téléphone : ' + r.tel, 'Email : ' + (r.email || '—'),
     'Adresse : ' + r.adresse, 'Remarques : ' + (r.remarques || '—'),
   ].join('\n');
-  await envoyer(process.env.EMAIL_ADMIN, 'Nouvelle pose de borne : ' + jour + ' ' + r.creneauNom + ' – ' + r.nom, lignes);
+  await envoyer(A.email || process.env.EMAIL_ADMIN, '[' + A.nom + '] Nouvelle pose de borne : ' + jour + ' ' + r.creneauNom + ' – ' + r.nom, lignes);
   if (r.email) {
     await envoyer(r.email, 'Confirmation de la pose de votre borne – ' + P.entreprise,
       'Bonjour ' + r.nom + ',\n\nLe rendez-vous pour la pose de votre borne est confirmé :\n\n' +
-      jour + ', ' + r.creneauNom.toLowerCase() + ' (' + r.horaire + ')\n' + r.adresse + '\n\nRéférence : ' + r.ref + '\n\n' +
-      (P.telephone ? 'Pour toute modification, appelez-nous au ' + P.telephone + '.\n\n' : '') + 'À bientôt,\n' + P.entreprise);
+      jour + ', ' + r.creneauNom.toLowerCase() + ' (' + r.horaire + ')\n' + r.adresse + '\n\nRéférence : ' + r.ref + '\n' +
+      'Agence : ' + P.entreprise + ' ' + A.nom + '\n\n' +
+      (A.telephone ? 'Pour toute modification, appelez-nous au ' + A.telephone + '.\n\n' : '') + 'À bientôt,\n' + P.entreprise);
   }
 }
 
@@ -271,60 +322,73 @@ function heures(horaire) {
   return [f(m[0]), f(m[1])];
 }
 
-function ics(P, resas) {
+function ics(P, resas, A) {
   const esc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   const plier = l => { const out = []; while (l.length > 73) { out.push(l.slice(0, 73)); l = ' ' + l.slice(73); } out.push(l); return out.join('\r\n'); };
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-  const ev = resas.filter(r => r.statut !== 'Annulée').map(r => {
+  const nomAg = r => (agenceDe(P, agenceResa(P, r)) || {}).nom || '';
+  const ev = resas.filter(r => r.statut !== 'Annulée' && (!A || agenceResa(P, r) === A.id)).map(r => {
     const d = r.date.replace(/-/g, ''), h = heures(r.horaire);
     const quand = h ? ['DTSTART;TZID=' + TZ + ':' + d + 'T' + h[0], 'DTEND;TZID=' + TZ + ':' + d + 'T' + h[1]]
       : ['DTSTART;VALUE=DATE:' + d];
     return ['BEGIN:VEVENT', 'UID:' + r.id + '@reservations', 'DTSTAMP:' + stamp, ...quand,
-      'SUMMARY:' + esc('Pose borne – ' + r.nom), 'LOCATION:' + esc(r.adresse),
-      'DESCRIPTION:' + esc('Tél : ' + r.tel + '\nEmail : ' + (r.email || '—') + '\nRéf : ' + r.ref + '\n' + (r.remarques || '')),
+      'SUMMARY:' + esc((A ? '' : '[' + nomAg(r) + '] ') + 'Pose borne – ' + r.nom), 'LOCATION:' + esc(r.adresse),
+      'DESCRIPTION:' + esc('Agence : ' + nomAg(r) + '\nTél : ' + r.tel + '\nEmail : ' + (r.email || '—') + '\nRéf : ' + r.ref + '\n' + (r.remarques || '')),
       'END:VEVENT'];
   }).flat();
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reservations//FR', 'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:' + esc('Poses – ' + P.entreprise), ...ev, 'END:VCALENDAR'].map(plier).join('\r\n');
+    'X-WR-CALNAME:' + esc('Poses – ' + P.entreprise + (A ? ' ' + A.nom : '')), ...ev, 'END:VCALENDAR'].map(plier).join('\r\n');
 }
 
 /* ---------------- Administration ---------------- */
 
-function nettoyerParams(p) {
+const slug = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+
+async function nettoyerParams(p, ancien) {
   const n = (v, min, max, d) => { const x = Number(v); return Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : d; };
-  const creneaux = (Array.isArray(p.creneaux) ? p.creneaux : []).slice(0, 8).map((c, i) => ({
-    id: txt(c.id, 24).replace(/[^a-z0-9-]/gi, '') || 'c' + (i + 1),
-    nom: txt(c.nom, 40) || 'Créneau ' + (i + 1),
-    horaire: txt(c.horaire, 40),
-    cap: Math.round(n(c.cap, 0, 20, 1)),
-  }));
+  const agences = [];
   const ids = new Set();
-  creneaux.forEach((c, i) => { while (ids.has(c.id)) c.id += i; ids.add(c.id); });
-  return {
-    entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise,
-    telephone: txt(p.telephone, 30),
-    kmMax: n(p.kmMax, 0, 1000, 40),
-    mode: p.mode === 'vol' ? 'vol' : 'route',
-    depot: txt(p.depot, 300),
-    kmDepot: n(p.kmDepot, 0, 2000, 0),
-    jours: (Array.isArray(p.jours) ? p.jours : []).map(Number).filter(x => x >= 1 && x <= 7),
-    delai: Math.round(n(p.delai, 0, 60, 2)),
-    horizon: Math.round(n(p.horizon, 1, 365, 45)),
-    creneaux: creneaux.length ? creneaux : DEFAUT.creneaux,
-  };
+  for (const [k, a] of (Array.isArray(p.agences) ? p.agences : []).slice(0, 10).entries()) {
+    const creneaux = (Array.isArray(a.creneaux) ? a.creneaux : []).slice(0, 8).map((c, i) => ({
+      id: slug(c.id || c.nom) || 'c' + (i + 1), nom: txt(c.nom, 40) || 'Créneau ' + (i + 1),
+      horaire: txt(c.horaire, 40), cap: Math.round(n(c.cap, 0, 20, 1)),
+    }));
+    const cids = new Set();
+    creneaux.forEach((c, i) => { while (cids.has(c.id)) c.id += i; cids.add(c.id); });
+    let id = slug(a.id || a.nom) || 'agence' + (k + 1);
+    while (ids.has(id)) id += k;
+    ids.add(id);
+    const adresse = txt(a.adresse, 300);
+    const avant = (ancien.agences || []).find(x => x.id === id);
+    let lat = null, lng = null;
+    if (avant && avant.adresse === adresse && avant.lat != null) { lat = avant.lat; lng = avant.lng; }
+    else if (adresse) { const g = await geocoder(adresse).catch(() => null); if (g) { lat = g.lat; lng = g.lng; } }
+    agences.push({
+      id, nom: txt(a.nom, 60) || 'Agence ' + (k + 1), adresse, lat, lng,
+      rayon: n(a.rayon, 0, 1000, 50), telephone: txt(a.telephone, 30), email: txt(a.email, 120),
+      kmMax: n(a.kmMax, 0, 1000, 40), mode: a.mode === 'vol' ? 'vol' : 'route',
+      jours: (Array.isArray(a.jours) ? a.jours : []).map(Number).filter(x => x >= 1 && x <= 7),
+      delai: Math.round(n(a.delai, 0, 60, 2)), horizon: Math.round(n(a.horizon, 1, 365, 45)),
+      creneaux: creneaux.length ? creneaux : CRENEAUX_DEFAUT,
+    });
+  }
+  return { entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise, agences: agences.length ? agences : ancien.agences };
 }
 
 async function routeAdmin(route, req, origin) {
   if (route === 'admin' && req.method === 'GET') {
     const [P, { data: resas }, { data: indispos }] = await Promise.all([params(), lire('resas', []), lire('indispos', [])]);
+    resas.forEach(r => { r.agence = agenceResa(P, r); });
+    indispos.forEach(x => { if (!x.agence) x.agence = P.agences[0].id; });
     resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
     return { ok: true, params: P, resas, indispos, ics: origin + '/api/agenda.ics?cle=' + cleIcs(), emails: !!process.env.RESEND_API_KEY };
   }
   const body = await req.json().catch(() => ({}));
   if (route === 'admin/params') {
-    const P = nettoyerParams(body.params || {});
+    const P = await nettoyerParams(body.params || {}, await params());
     await store().setJSON('params', P);
-    return { ok: true, params: P };
+    const sansAdresse = P.agences.filter(a => a.adresse && a.lat == null).map(a => a.nom);
+    return { ok: true, params: P, avertissement: sansAdresse.length ? 'Adresse introuvable pour : ' + sansAdresse.join(', ') + '. Vérifiez-la.' : '' };
   }
   if (route === 'admin/statut') {
     if (!STATUTS.includes(body.statut)) return { ok: false, message: 'Statut inconnu.' };
@@ -338,9 +402,9 @@ async function routeAdmin(route, req, origin) {
     return { ok: false, message: 'Réessayez dans un instant.' };
   }
   if (route === 'admin/indispos') {
-    const liste = (Array.isArray(body.indispos) ? body.indispos : []).slice(0, 500)
+    const liste = (Array.isArray(body.indispos) ? body.indispos : []).slice(0, 1000)
       .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date))
-      .map(x => ({ date: x.date, creneau: txt(x.creneau, 24) || 'tous', motif: txt(x.motif, 80) }));
+      .map(x => ({ date: x.date, agence: txt(x.agence, 40), creneau: txt(x.creneau, 24) || 'tous', motif: txt(x.motif, 80) }));
     await store().setJSON('indispos', liste);
     return { ok: true, indispos: liste };
   }
@@ -349,8 +413,9 @@ async function routeAdmin(route, req, origin) {
     const nom = txt(f.nom, 120), tel = txt(f.tel, 40), email = txt(f.email, 120);
     const remarques = txt(f.remarques, 600), adresseSaisie = txt(f.adresse, 300);
     const date = String(f.date || ''), P = await params();
-    const creneau = P.creneaux.find(c => c.id === f.creneau);
-    if (!nom || !adresseSaisie || !creneau || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const A = agenceDe(P, f.agence);
+    const creneau = A && A.creneaux.find(c => c.id === f.creneau);
+    if (!A || !nom || !adresseSaisie || !creneau || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       return { ok: false, message: 'Remplissez au moins le nom, l’adresse, la date et le créneau.' };
     }
     const point = await geocoder(adresseSaisie).catch(() => null);
@@ -358,18 +423,16 @@ async function routeAdmin(route, req, origin) {
       const { data: resas, etag } = await lire('resas', []);
       if (!body.forcer) {
         const { data: indispos } = await lire('indispos', []);
-        const duJour = point ? await avecDistances(point, resas.filter(r => r.date === date && r.statut !== 'Annulée'), P) : [];
-        if (!etatJour(P, date, duJour, indispos)[creneau.id]) {
-          return { ok: false, peutForcer: true, message: 'Ce créneau est complet, bloqué, ou trop loin des autres poses de ce jour (règle des ' + P.kmMax + ' km).' };
+        const duJour = point ? await avecDistances(point, actives(P, resas, A, r => r.date === date), A) : [];
+        if (!etatJour(A, date, duJour, indispos)[creneau.id]) {
+          return { ok: false, peutForcer: true, message: 'Ce créneau est complet, bloqué, ou trop loin des autres poses de ce jour (règle des ' + A.kmMax + ' km).' };
+        }
+        const bonne = point ? choisirAgence(point, P, A.id) : A;
+        if (bonne && bonne.id !== A.id) {
+          return { ok: false, peutForcer: true, message: 'Cette adresse est dans le secteur de l’agence ' + bonne.nom + ', pas ' + A.nom + '.' };
         }
       }
-      const r = {
-        id: randomBytes(8).toString('hex'),
-        ref: 'R' + date.replace(/-/g, '').slice(2) + '-' + randomBytes(3).toString('hex').toUpperCase(),
-        date, creneau: creneau.id, creneauNom: creneau.nom, horaire: creneau.horaire,
-        nom, tel, email, adresse: point ? point.adresse : adresseSaisie, lat: point ? point.lat : null, lng: point ? point.lng : null,
-        remarques, statut: 'Confirmée', creeLe: new Date().toISOString(), parAdmin: true,
-      };
+      const r = nouvelleResa({ agence: A.id, date, creneau, nom, tel, email, remarques, point, adresse: adresseSaisie, parAdmin: true });
       resas.push(r);
       if (await ecrireSi('resas', resas, etag)) return { ok: true, resa: r, adresseTrouvee: !!point };
     }
@@ -386,14 +449,17 @@ export default async (req) => {
   try {
     if (route === 'config') {
       const P = await params();
-      return json({ ok: true, entreprise: P.entreprise, telephone: P.telephone, creneaux: publicCreneaux(P) });
+      const A = agenceDe(P, url.searchParams.get('agence'));
+      return json({ ok: true, entreprise: P.entreprise, agences: P.agences.map(publicAgence),
+        agence: A ? publicAgence(A) : null, creneaux: publicCreneaux(A || P.agences[0]) });
     }
     if (route === 'chercher' && req.method === 'POST') return json(await routeChercher(await req.json()));
     if (route === 'reserver' && req.method === 'POST') return json(await routeReserver(await req.json()));
     if (route === 'agenda.ics') {
       if (!process.env.ADMIN_PASSWORD || url.searchParams.get('cle') !== cleIcs()) return new Response('Accès refusé', { status: 403 });
       const [P, { data: resas }] = await Promise.all([params(), lire('resas', [])]);
-      return new Response(ics(P, resas), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store' } });
+      const A = agenceDe(P, url.searchParams.get('agence'));
+      return new Response(ics(P, resas, A), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store' } });
     }
     if (route.startsWith('admin')) {
       if (!process.env.ADMIN_PASSWORD) return json({ ok: false, message: 'Ajoutez la variable ADMIN_PASSWORD dans Netlify puis redéployez.' }, 500);

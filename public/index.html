@@ -85,7 +85,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
 
 <!-- Étape 2 -->
 <section class="card" id="e2" hidden>
-  <div class="adr"><div><small>Adresse de la pose</small><b id="adrTxt"></b><p class="warn" id="adrWarn" hidden>Adresse approximative : vérifiez le numéro de rue.</p></div></div>
+  <div class="adr"><div><small>Adresse de la pose</small><b id="adrTxt"></b><small id="agTxt" style="display:block;margin-top:2px"></small><p class="warn" id="adrWarn" hidden>Adresse approximative : vérifiez le numéro de rue.</p></div></div>
   <button class="lien" id="chg">Modifier l'adresse</button>
   <h2 style="margin-top:8px">Choisissez un créneau</h2>
   <div class="legend" id="legend"></div>
@@ -131,16 +131,17 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
 
 <script>
 {
-  let CFG = { entreprise: '', telephone: '', creneaux: [] };
+  let CFG = { entreprise: '', creneaux: [], agences: [] };
+  const AG_URL = (new URLSearchParams(location.search).get('agence') || '').slice(0, 40);
   const DEMO = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const etat = { adresse: '', jours: [], creneaux: [], date: '', creneau: '' };
+  const etat = { adresse: '', jours: [], creneaux: [], date: '', creneau: '', agence: null, horsZone: false, telephones: [] };
 
   // Données d'exemple pour l'aperçu (fichier ouvert en local ou ?demo dans l'adresse)
   const CR = [{ id: 'matin', nom: 'Matin', horaire: '8h00 – 12h00' }, { id: 'aprem', nom: 'Après-midi', horaire: '13h30 – 17h30' }];
   const MOCK = {
-    config: () => ({ ok: true, entreprise: 'NordCharge', telephone: '04 00 00 00 00', creneaux: CR }),
+    config: () => ({ ok: true, entreprise: 'NordCharge', agences: [{ id: 'arras', nom: 'Arras', telephone: '03 21 00 00 00' }], agence: null, creneaux: CR }),
     chercher: b => {
       const jours = [], d = new Date(); d.setDate(d.getDate() + 2);
       for (let i = 0; jours.length < 14; i++, d.setDate(d.getDate() + 1)) {
@@ -148,13 +149,13 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
         const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         jours.push({ date: iso, dispo: { matin: i % 3 !== 1, aprem: i % 4 !== 2 } });
       }
-      return { ok: true, adresse: b.adresse, precise: true, creneaux: CR, jours };
+      return { ok: true, adresse: b.adresse, precise: true, creneaux: CR, jours, agence: { id: 'arras', nom: 'Arras', telephone: '03 21 00 00 00' } };
     },
-    reserver: b => { const c = CR.find(x => x.id === b.form.creneau); return { ok: true, ref: 'R261214-3FA9C1', date: b.form.date, creneau: c.nom, horaire: c.horaire, adresse: b.form.adresse, email: !!b.form.email }; },
+    reserver: b => { const c = CR.find(x => x.id === b.form.creneau); return { ok: true, ref: 'R261214-3FA9C1', date: b.form.date, creneau: c.nom, horaire: c.horaire, adresse: b.form.adresse, email: !!b.form.email, agence: { id: 'arras', nom: 'Arras' } }; },
   };
   const appel = (route, body) => {
     if (DEMO) return new Promise(ok => setTimeout(() => ok(MOCK[route](body)), 450));
-    return fetch('/api/' + route, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
+    return fetch('/api/' + route + (body ? '' : '?agence=' + encodeURIComponent(AG_URL)), body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
       .then(r => r.json());
   };
 
@@ -174,8 +175,11 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
   function rendreListe() {
     const L = $('liste');
     if (!etat.jours.length) {
-      L.innerHTML = '<div class="vide">Aucun créneau disponible dans votre secteur pour le moment.' +
-        (CFG.telephone ? '<br>Appelez-nous au <b>' + esc(CFG.telephone) + '</b>, nous trouverons une solution.' : '') + '</div>';
+      const tels = etat.agence ? (etat.agence.telephone ? [etat.agence] : []) : etat.telephones;
+      L.innerHTML = '<div class="vide">' + (etat.horsZone
+        ? 'Votre adresse se trouve en dehors de nos secteurs d’intervention habituels.'
+        : 'Aucun créneau disponible dans votre secteur pour le moment.') +
+        (tels.length ? '<br>Appelez-nous, nous trouverons une solution :' + tels.map(t => '<br><b>' + esc(t.telephone) + '</b>' + (tels.length > 1 ? ' (agence de ' + esc(t.nom) + ')' : '')).join('') : '') + '</div>';
       return;
     }
     let semaine = '';
@@ -197,7 +201,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
 
   async function chercher(adresse) {
     const r = await appel('chercher', { adresse });
-    if (r.ok) { etat.adresse = r.adresse; etat.jours = r.jours; etat.creneaux = r.creneaux; CFG.creneaux = r.creneaux; legende(); }
+    if (r.ok) { etat.adresse = r.adresse; etat.jours = r.jours; etat.creneaux = r.creneaux; etat.agence = r.agence; etat.horsZone = !!r.horsZone; etat.telephones = r.telephones || []; if (r.creneaux.length) { CFG.creneaux = r.creneaux; legende(); } }
     return r;
   }
 
@@ -212,6 +216,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
       if (!r.ok) { $('err1').textContent = r.message; return; }
       etat.date = etat.creneau = '';
       $('adrTxt').textContent = r.adresse;
+      $('agTxt').textContent = r.agence ? 'Intervention : agence ' + CFG.entreprise + ' ' + r.agence.nom : '';
       $('adrWarn').hidden = !!r.precise;
       rendreListe(); etape(2);
     } catch (err) {
@@ -227,7 +232,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
     etat.date = b.dataset.d; etat.creneau = b.dataset.c;
     const c = etat.creneaux.find(x => x.id === etat.creneau) || { nom: '', horaire: '' };
     $('recap').textContent = dateLongue(etat.date) + ' – ' + c.nom.toLowerCase() + ' (' + c.horaire + ')';
-    $('recapAdr').textContent = etat.adresse;
+    $('recapAdr').textContent = etat.adresse + (etat.agence ? ' · agence ' + etat.agence.nom : '');
     $('err3').textContent = '';
     etape(3); $('nom').focus({ preventScroll: true });
   });
@@ -236,7 +241,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
     e.preventDefault();
     $('err3').textContent = '';
     const form = { nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim(),
-      remarques: $('rem').value.trim(), adresse: etat.adresse, date: etat.date, creneau: etat.creneau };
+      remarques: $('rem').value.trim(), adresse: etat.adresse, date: etat.date, creneau: etat.creneau, agence: etat.agence && etat.agence.id };
     if (!form.nom || !form.tel) { $('err3').textContent = 'Merci d’indiquer votre nom et votre téléphone.'; return; }
     $('b3').disabled = true; $('b3').textContent = 'Enregistrement…';
     try {
@@ -247,7 +252,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
         return;
       }
       $('okDate').textContent = dateLongue(r.date) + ', ' + r.creneau.toLowerCase();
-      $('okAdr').textContent = r.horaire + ' · ' + r.adresse;
+      $('okAdr').textContent = r.horaire + ' · ' + r.adresse + (r.agence ? ' · agence ' + CFG.entreprise + ' ' + r.agence.nom : '');
       $('okRef').textContent = 'Référence ' + r.ref;
       $('okMail').textContent = r.email ? 'Une confirmation vous a été envoyée par email.' : 'Notez votre référence, elle vous sera demandée en cas de modification.';
       etape(4); [1, 2, 3].forEach(i => $('s' + i).classList.add('on'));
@@ -260,7 +265,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
   appel('config').then(r => {
     if (!r || !r.ok) return;
     CFG = r;
-    $('ent').textContent = r.entreprise;
+    $('ent').textContent = r.entreprise + (r.agence ? ' ' + r.agence.nom : '');
     document.title = 'Réserver la pose de votre borne – ' + r.entreprise;
     legende();
   }).catch(() => {});

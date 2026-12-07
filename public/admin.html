@@ -50,7 +50,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 
 <div id="app" hidden>
 <header><div class="wrap">
-  <div class="top"><div class="logo"><img src="/logo.png" alt="NordCharge" style="height:44px"><h1 id="titre">NordCharge</h1></div>
+  <div class="top"><div class="logo"><img src="/logo.png" alt="NordCharge" style="height:44px"><h1 id="titre">NordCharge</h1><select id="agSel" class="agsel" aria-label="Agence"></select></div>
     <div class="acts"><button class="btn pt" id="oAdd">+ Ajouter une réservation</button><button class="btn pt clair" id="oLien">Envoyer le lien</button></div></div>
   <nav class="tabs" id="tabs">
     <button data-t="plan" class="on">Planning</button>
@@ -87,6 +87,9 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
 .btn.clair{background:#fff;color:var(--blue)}
+.top .logo{flex-wrap:wrap}
+@media(max-width:600px){.agsel{flex-basis:100%;width:100%}}
+.agsel{width:auto;font:600 16px Inter,sans-serif;padding:8px 34px 8px 12px;border:0;border-radius:9px;background:#fff;color:var(--blue);min-height:44px}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
 .nav b{font-family:Archivo,sans-serif;font-size:18px;text-align:center}
 .pj{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
@@ -150,21 +153,23 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <section id="t-reg" hidden>
   <form id="fr">
   <div class="card">
-    <h2 style="font-size:19px">Entreprise</h2>
+    <h2 style="font-size:19px">Agence <span id="agNom"></span></h2>
+    <p class="mut">Ces réglages ne concernent que l’agence choisie en haut de la page.</p>
     <div class="row">
-      <div><label for="r-ent">Nom affiché</label><input id="r-ent"></div>
-      <div><label for="r-tel">Téléphone affiché aux clients</label><input id="r-tel" type="tel"></div>
+      <div><label for="r-nom">Nom de l’agence</label><input id="r-nom" required></div>
+      <div><label for="r-tel">Téléphone de l’agence</label><input id="r-tel" type="tel"></div>
     </div>
+    <div class="row">
+      <div><label for="r-adr">Adresse de l’agence</label><input id="r-adr" placeholder="Rue, code postal, ville"></div>
+      <div><label for="r-ray">Secteur d’intervention (km autour de l’agence)</label><input id="r-ray" type="number" min="0" step="1" inputmode="numeric"><p class="mut">À vol d’oiseau. 0 = pas de limite. Si deux agences couvrent une adresse, la plus proche la prend.</p></div>
+    </div>
+    <label for="r-mail">E-mail de l’agence (notifications)</label><input id="r-mail" type="email">
   </div>
   <div class="card">
     <h2 style="font-size:19px">Distances</h2>
     <div class="row">
-      <div><label for="r-km">Km max entre 2 installations du même jour</label><input id="r-km" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
+      <div><label for="r-km">Km max entre 2 poses du même jour</label><input id="r-km" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
       <div><label for="r-mode">Calcul</label><select id="r-mode"><option value="route">Km par la route</option><option value="vol">Vol d’oiseau</option></select></div>
-    </div>
-    <div class="row">
-      <div><label for="r-dep">Adresse du dépôt (optionnel)</label><input id="r-dep"></div>
-      <div><label for="r-kmd">Km max depuis le dépôt</label><input id="r-kmd" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
     </div>
   </div>
   <div class="card">
@@ -181,22 +186,28 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       <div><label for="r-hor">Réservable jusqu’à (jours)</label><input id="r-hor" type="number" min="1" inputmode="numeric"></div>
     </div>
   </div>
+  <div class="card">
+    <h2 style="font-size:19px">Entreprise</h2>
+    <label for="r-ent">Nom affiché aux clients</label><input id="r-ent">
+  </div>
   <button class="btn" style="width:100%">Enregistrer les réglages</button>
   <div class="msg" id="rmsg"></div>
+  <div class="bts"><button type="button" class="btn sec" id="agNew">+ Créer une nouvelle agence</button><button type="button" class="btn sec" id="agDel">Supprimer cette agence</button></div>
   </form>
 </section>
 
 <section id="t-part" hidden>
   <div class="card">
     <h2 style="font-size:19px">Lien à envoyer aux clients</h2>
+    <p class="mut">Lien commun : le site choisit tout seul l’agence selon l’adresse du client.</p>
     <p><b id="lien"></b></p>
     <button class="btn pt" data-copy="lien">Copier le lien</button>
+    <div id="liensAg"></div>
   </div>
   <div class="card">
     <h2 style="font-size:19px">Voir les rendez-vous dans votre agenda</h2>
     <p class="mut">Google Agenda : Autres agendas &gt; « + » &gt; À partir de l’URL, puis collez ce lien. iPhone : Réglages &gt; Calendrier &gt; Comptes &gt; Ajouter un calendrier avec abonnement. Ce lien est privé : ne le partagez pas.</p>
-    <p style="overflow-wrap:anywhere;font-size:14px" id="ics"></p>
-    <button class="btn sec pt" data-copy="ics">Copier le lien agenda</button>
+    <div id="icsAg"></div>
   </div>
   <div class="card" id="mailinfo"></div>
   <button class="btn sec" id="deco">Se déconnecter</button>
@@ -238,6 +249,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   let PW = '';
   try { PW = sessionStorage.getItem('pw') || ''; } catch (e) {}
   let D = { params: null, resas: [], indispos: [] };
+  let AG = '';
+  try { AG = localStorage.getItem('agence') || ''; } catch (e) {}
+  const A = () => D.params.agences.find(a => a.id === AG) || D.params.agences[0];
+  const RS = () => D.resas.filter(r => r.agence === A().id);
 
   const api = async (route, body) => {
     const r = await fetch('/api/' + route, {
@@ -252,7 +267,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   const isoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const dateLongue = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const nomCr = id => (D.params.creneaux.find(c => c.id === id) || {}).nom || id;
+  const nomCr = id => (A().creneaux.find(c => c.id === id) || {}).nom || id;
 
   function deconnecter(msg) {
     PW = ''; try { sessionStorage.removeItem('pw'); } catch (e) {}
@@ -265,25 +280,45 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     D = j;
     $('login').hidden = true; $('app').hidden = false;
     $('titre').textContent = j.params.entreprise;
+    if (!j.params.agences.some(a => a.id === AG)) AG = j.params.agences[0].id;
+    rendreAgSel();
     $('lien').textContent = location.origin + '/';
-    $('ics').textContent = j.ics;
     $('mailinfo').innerHTML = j.emails
       ? '<h2 style="font-size:19px">Emails</h2><p class="mut">Activés : vous et vos clients recevez une confirmation à chaque réservation.</p>'
       : '<h2 style="font-size:19px">Emails</h2><p class="mut">Désactivés. Pour recevoir un email à chaque réservation et en envoyer un au client, ajoutez RESEND_API_KEY, EMAIL_FROM et EMAIL_ADMIN dans les variables d’environnement Netlify.</p>';
-    rendreRdv(); rendreInd(); rendreReg(); rendrePlan(); preparerLien();
+    toutRendre();
+  }
+  function toutRendre() {
+    $('l-msg').value = '';
+    rendreRdv(); rendreInd(); rendreReg(); rendrePlan(); preparerLien(); rendreLiens();
+  }
+  function rendreAgSel() {
+    $('agSel').innerHTML = D.params.agences.map(a => '<option value="' + esc(a.id) + '"' + (a.id === A().id ? ' selected' : '') + '>Agence ' + esc(a.nom) + '</option>').join('');
+    $('agSel').hidden = D.params.agences.length < 2;
+  }
+  $('agSel').addEventListener('change', () => {
+    AG = $('agSel').value; try { localStorage.setItem('agence', AG); } catch (e) {}
+    toutRendre();
+  });
+  function rendreLiens() {
+    const ag = D.params.agences;
+    $('liensAg').innerHTML = ag.length < 2 ? '' : '<p class="mut" style="margin-top:16px">Liens propres à chaque agence :</p>' +
+      ag.map(a => '<p style="overflow-wrap:anywhere"><b>' + esc(a.nom) + '</b> : <span id="lk-' + esc(a.id) + '">' + esc(location.origin + '/?agence=' + a.id) + '</span> <button class="btn sec pt" data-copy="lk-' + esc(a.id) + '">Copier</button></p>').join('');
+    $('icsAg').innerHTML = ag.map(a => '<p style="overflow-wrap:anywhere;font-size:14px"><b>' + esc(a.nom) + '</b> : <span id="ics-' + esc(a.id) + '">' + esc(D.ics + '&agence=' + a.id) + '</span><br><button class="btn sec pt" data-copy="ics-' + esc(a.id) + '">Copier le lien agenda ' + esc(a.nom) + '</button></p>').join('') +
+      (ag.length > 1 ? '<p style="overflow-wrap:anywhere;font-size:14px"><b>Toutes les agences</b> : <span id="ics-tout">' + esc(D.ics) + '</span><br><button class="btn sec pt" data-copy="ics-tout">Copier</button></p>' : '');
   }
 
   /* ----- Rendez-vous ----- */
   function rendreRdv() {
     const auj = isoLocal(new Date());
     const d = new Date(); d.setDate(d.getDate() + 7); const sem = isoLocal(d);
-    const actifs = D.resas.filter(r => r.statut !== 'Annulée');
+    const actifs = RS().filter(r => r.statut !== 'Annulée');
     $('k1').textContent = actifs.filter(r => r.date >= auj).length;
     $('k2').textContent = actifs.filter(r => r.date >= auj && r.date <= sem).length;
-    $('k3').textContent = D.resas.filter(r => r.statut === 'Annulée' && r.date >= auj).length;
+    $('k3').textContent = RS().filter(r => r.statut === 'Annulée' && r.date >= auj).length;
 
     const vue = $('vue').value, q = $('q').value.trim().toLowerCase();
-    let l = D.resas.filter(r =>
+    let l = RS().filter(r =>
       vue === 'tous' ? true : vue === 'annules' ? r.statut === 'Annulée'
         : vue === 'passes' ? r.date < auj && r.statut !== 'Annulée' : r.date >= auj && r.statut !== 'Annulée');
     if (q) l = l.filter(r => [r.nom, r.tel, r.email, r.adresse, r.ref, r.remarques].join(' ').toLowerCase().includes(q));
@@ -333,9 +368,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   /* ----- Indisponibilités ----- */
   function rendreInd() {
     $('icr').innerHTML = '<option value="tous">Journée entière</option>' +
-      D.params.creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom) + '</option>').join('');
+      A().creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom) + '</option>').join('');
     const auj = isoLocal(new Date());
-    const l = D.indispos.map((x, i) => ({ ...x, i })).filter(x => x.date >= auj).sort((a, b) => a.date.localeCompare(b.date));
+    const l = D.indispos.map((x, i) => ({ ...x, i })).filter(x => x.date >= auj && x.agence === A().id).sort((a, b) => a.date.localeCompare(b.date));
     $('ilist').innerHTML = l.length ? l.map(x => '<div class="rdv"><div><b>' + esc(dateLongue(x.date)) + '</b><br><span class="cr">' +
       esc(x.creneau === 'tous' ? 'Journée entière' : nomCr(x.creneau)) + '</span>' + (x.motif ? '<span class="mut">' + esc(x.motif) + '</span>' : '') +
       '</div><div class="act"><button class="btn sec pt" data-del="' + x.i + '">Débloquer</button></div></div>').join('')
@@ -347,7 +382,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   }
   $('fi').addEventListener('submit', e => {
     e.preventDefault();
-    sauverInd([...D.indispos, { date: $('idate').value, creneau: $('icr').value, motif: $('imot').value }]);
+    sauverInd([...D.indispos, { date: $('idate').value, agence: A().id, creneau: $('icr').value, motif: $('imot').value }]);
     $('imot').value = '';
   });
   $('ilist').addEventListener('click', e => {
@@ -363,13 +398,38 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       '<input type="hidden" data-k="id" value="' + esc(c.id || '') + '"><button type="button" class="x" aria-label="Supprimer ce créneau">×</button></div>';
   }
   function rendreReg() {
-    const P = D.params;
-    $('r-ent').value = P.entreprise; $('r-tel').value = P.telephone;
-    $('r-km').value = P.kmMax; $('r-mode').value = P.mode; $('r-dep').value = P.depot; $('r-kmd').value = P.kmDepot;
+    const P = A();
+    $('agNom').textContent = P.nom; $('r-ent').value = D.params.entreprise;
+    $('r-nom').value = P.nom; $('r-tel').value = P.telephone; $('r-adr').value = P.adresse; $('r-ray').value = P.rayon; $('r-mail').value = P.email || '';
+    $('r-km').value = P.kmMax; $('r-mode').value = P.mode;
+    $('agDel').hidden = D.params.agences.length < 2;
     $('r-del').value = P.delai; $('r-hor').value = P.horizon;
     $('jrs').innerHTML = JOURS.map((j, i) => '<label><input type="checkbox" value="' + (i + 1) + '"' + (P.jours.includes(i + 1) ? ' checked' : '') + '>' + j + '</label>').join('');
     $('crns').innerHTML = P.creneaux.map(ligneCr).join('');
   }
+  async function sauverAgences(agences, msg) {
+    const j = await api('admin/params', { params: { entreprise: D.params.entreprise, agences } });
+    if (!j.ok) { $('rmsg').className = 'msg err'; $('rmsg').textContent = j.message; return; }
+    D.params = j.params;
+    if (!D.params.agences.some(a => a.id === AG)) AG = D.params.agences[D.params.agences.length - 1].id;
+    try { localStorage.setItem('agence', AG); } catch (e) {}
+    rendreAgSel(); toutRendre(); $('rmsg').className = 'msg'; $('rmsg').textContent = msg;
+  }
+  $('agNew').addEventListener('click', () => {
+    const base = A();
+    const id = 'agence-' + Date.now().toString(36);
+    AG = id;
+    sauverAgences([...D.params.agences, { ...base, id, nom: 'Nouvelle agence', adresse: '', lat: null, lng: null, telephone: '', email: '' }],
+      'Agence créée : renseignez son nom, son adresse et son secteur ci-dessus, puis enregistrez.');
+  });
+  $('agDel').addEventListener('click', () => {
+    const a = A();
+    if (D.params.agences.length < 2) return;
+    if ($('agDel').dataset.ok !== a.id) { $('agDel').dataset.ok = a.id; $('agDel').textContent = 'Confirmer la suppression de ' + a.nom; return; }
+    delete $('agDel').dataset.ok; $('agDel').textContent = 'Supprimer cette agence';
+    AG = '';
+    sauverAgences(D.params.agences.filter(x => x.id !== a.id), 'Agence ' + a.nom + ' supprimée. Ses rendez-vous restent enregistrés.');
+  });
   $('addc').addEventListener('click', () => $('crns').insertAdjacentHTML('beforeend', ligneCr({ nom: '', horaire: '', cap: 1 })));
   $('crns').addEventListener('click', e => { const x = e.target.closest('.x'); if (x && $('crns').children.length > 1) x.parentElement.remove(); });
   $('fr').addEventListener('submit', async e => {
@@ -379,14 +439,15 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       const nom = v('nom').trim();
       return { id: v('id') || nom.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), nom, horaire: v('horaire'), cap: +v('cap') };
     }).filter(c => c.nom);
-    const params = {
-      entreprise: $('r-ent').value, telephone: $('r-tel').value, kmMax: +$('r-km').value, mode: $('r-mode').value,
-      depot: $('r-dep').value, kmDepot: +$('r-kmd').value, delai: +$('r-del').value, horizon: +$('r-hor').value,
+    const ag = { ...A(),
+      nom: $('r-nom').value, telephone: $('r-tel').value, adresse: $('r-adr').value, rayon: +$('r-ray').value, email: $('r-mail').value,
+      kmMax: +$('r-km').value, mode: $('r-mode').value, delai: +$('r-del').value, horizon: +$('r-hor').value,
       jours: [...$('jrs').querySelectorAll('input:checked')].map(x => +x.value), creneaux,
     };
+    const params = { entreprise: $('r-ent').value, agences: D.params.agences.map(a => a.id === ag.id ? ag : a) };
     $('rmsg').className = 'msg'; $('rmsg').textContent = 'Enregistrement…';
     const j = await api('admin/params', { params });
-    if (j.ok) { D.params = j.params; rendreReg(); rendreInd(); $('titre').textContent = j.params.entreprise; $('rmsg').textContent = 'Réglages enregistrés.'; }
+    if (j.ok) { D.params = j.params; rendreAgSel(); toutRendre(); $('titre').textContent = j.params.entreprise; $('rmsg').className = j.avertissement ? 'msg err' : 'msg'; $('rmsg').textContent = j.avertissement || 'Réglages enregistrés.'; }
     else { $('rmsg').className = 'msg err'; $('rmsg').textContent = j.message; }
   });
 
@@ -394,18 +455,18 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   /* ----- Planning ----- */
   let semaine = 0;
   function rendrePlan() {
-    const P = D.params, auj = isoLocal(new Date());
+    const P = A(), auj = isoLocal(new Date());
     const l = new Date(); l.setHours(12); l.setDate(l.getDate() - ((l.getDay() + 6) % 7) + semaine * 7);
     const jours = [];
-    for (let i = 0; i < 7; i++) { const d = new Date(l); d.setDate(l.getDate() + i); if (P.jours.includes(i + 1) || D.resas.some(r => r.date === isoLocal(d) && r.statut !== 'Annulée')) jours.push(d); }
+    for (let i = 0; i < 7; i++) { const d = new Date(l); d.setDate(l.getDate() + i); if (P.jours.includes(i + 1) || RS().some(r => r.date === isoLocal(d) && r.statut !== 'Annulée')) jours.push(d); }
     const fin = new Date(l); fin.setDate(l.getDate() + 6);
     const f = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
     $('pTit').textContent = (semaine === 0 ? 'Cette semaine · ' : '') + f(l) + ' – ' + f(fin);
     $('pList').innerHTML = jours.map(d => {
       const iso = isoLocal(d);
       const cells = P.creneaux.map(c => {
-        const rs = D.resas.filter(r => r.date === iso && r.creneau === c.id && r.statut !== 'Annulée');
-        const bloque = D.indispos.some(x => x.date === iso && (x.creneau === 'tous' || x.creneau === c.id));
+        const rs = RS().filter(r => r.date === iso && r.creneau === c.id && r.statut !== 'Annulée');
+        const bloque = D.indispos.some(x => x.date === iso && x.agence === P.id && (x.creneau === 'tous' || x.creneau === c.id));
         return '<div class="pc' + (bloque ? ' bloque' : rs.length >= c.cap ? ' plein' : '') + '"><div class="h"><b>' + esc(c.nom) + '</b><span>' +
           (bloque ? 'Bloqué' : rs.length + ' / ' + c.cap) + '</span></div>' +
           rs.map(r => '<button class="pr' + (r.statut === 'Terminée' ? ' fait' : '') + '" data-voir="' + esc(r.id) + '">' + esc(r.nom) + ' · ' + esc((r.adresse.match(/\d{5}\s+(.+)$/) || [, r.adresse])[1]) + '</button>').join('') +
@@ -431,7 +492,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   let forcer = false;
   function ouvrirAjout(date, cr) {
     $('fa').reset(); forcer = false; $('aerr').textContent = ''; $('aSave').textContent = 'Enregistrer la réservation';
-    $('a-cr').innerHTML = D.params.creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom + ' (' + c.horaire + ')') + '</option>').join('');
+    $('mAddT').textContent = 'Ajouter une réservation – agence ' + A().nom;
+    $('a-cr').innerHTML = A().creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom + ' (' + c.horaire + ')') + '</option>').join('');
     if (date) $('a-date').value = date;
     if (cr) $('a-cr').value = cr;
     $('mAdd').hidden = false; $('a-nom').focus();
@@ -442,14 +504,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     $('aerr').textContent = ''; $('aSave').disabled = true;
     try {
       const form = { nom: $('a-nom').value, tel: $('a-tel').value, email: $('a-mail').value, adresse: $('a-adr').value,
-        date: $('a-date').value, creneau: $('a-cr').value, remarques: $('a-rem').value };
+        date: $('a-date').value, creneau: $('a-cr').value, remarques: $('a-rem').value, agence: A().id };
       const j = await api('admin/ajouter', { form, forcer });
       if (!j.ok) {
         $('aerr').textContent = j.message + (j.peutForcer ? ' Cliquez à nouveau pour l’enregistrer quand même.' : '');
         if (j.peutForcer) { forcer = true; $('aSave').textContent = 'Enregistrer quand même'; }
         return;
       }
-      D.resas.push(j.resa); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
+      j.resa.agence = j.resa.agence || A().id; D.resas.push(j.resa); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
       $('mAdd').hidden = true; rendrePlan(); rendreRdv();
     } catch (err) { $('aerr').textContent = 'Enregistrement impossible.'; }
     finally { $('aSave').disabled = false; }
@@ -458,8 +520,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   /* ----- Envoyer le lien ----- */
   function texteLien() {
     return 'Bonjour,\n\nPour planifier la pose de votre borne de recharge, choisissez directement votre créneau (matin ou après-midi) en ligne :\n' +
-      location.origin + '/\n\nIl vous suffit d’indiquer l’adresse de la pose, de choisir une date et de confirmer.' +
-      (D.params.telephone ? '\nUne question ? Appelez-nous au ' + D.params.telephone + '.' : '') + '\n\nÀ très bientôt,\n' + D.params.entreprise;
+      location.origin + '/' + (D.params.agences.length > 1 ? '?agence=' + A().id : '') + '\n\nIl vous suffit d’indiquer l’adresse de la pose, de choisir une date et de confirmer.' +
+      (A().telephone ? '\nUne question ? Appelez-nous au ' + A().telephone + '.' : '') + '\n\nÀ très bientôt,\n' + D.params.entreprise + (D.params.agences.length > 1 ? ' ' + A().nom : '');
   }
   function majMailto() {
     $('lOpen').href = 'mailto:' + encodeURIComponent($('l-mail').value.trim()) + '?subject=' +
