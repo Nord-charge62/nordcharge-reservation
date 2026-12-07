@@ -11,12 +11,16 @@
  *
  * Variables d'environnement :
  *   ADMIN_PASSWORD   obligatoire : mot de passe de la page /admin
- *   RESEND_API_KEY   optionnel   : envoi des emails (resend.com)
+ *   SMTP_USER        e-mails   : adresse qui envoie, ex. direction@nord-charge.fr (OVH)
+ *   SMTP_PASSWORD    e-mails   : mot de passe de cette boîte mail
+ *   SMTP_HOST        optionnel : serveur d'envoi (défaut ssl0.ovh.net, port 465)
+ *   RESEND_API_KEY   optionnel   : autre moyen d'envoi (resend.com)
  *   EMAIL_FROM       optionnel   : ex. "NordCharge <rdv@mondomaine.fr>"
  *   EMAIL_ADMIN      optionnel   : adresse prévenue à chaque réservation (si l'agence n'a pas d'email)
  */
 import { getStore } from '@netlify/blobs';
 import { createHash, timingSafeEqual, randomBytes } from 'node:crypto';
+import nodemailer from 'nodemailer';
 
 export const config = { path: '/api/*' };
 
@@ -320,13 +324,29 @@ function nouvelleResa({ agence, date, creneau, nom, tel, email, remarques, point
 
 /* ---------------- Emails (optionnels, via Resend) ---------------- */
 
-async function envoyer(to, subject, text) {
+const emailsActifs = () => !!(process.env.SMTP_PASSWORD || process.env.RESEND_API_KEY);
+const adresseAdmin = () => process.env.EMAIL_ADMIN || process.env.SMTP_USER || '';
+let transport = null;
+
+async function envoyer(to, subject, text, { replyTo } = {}) {
+  if (!to) return;
+  if (process.env.SMTP_PASSWORD) {
+    const user = process.env.SMTP_USER || process.env.EMAIL_ADMIN;
+    transport = transport || nodemailer.createTransport({
+      host: process.env.SMTP_HOST || 'ssl0.ovh.net', port: Number(process.env.SMTP_PORT || 465),
+      secure: Number(process.env.SMTP_PORT || 465) === 465,
+      auth: { user, pass: process.env.SMTP_PASSWORD },
+      connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 10000,
+    });
+    await transport.sendMail({ from: { name: process.env.EMAIL_NOM || 'NordCharge', address: user }, to, subject, text, replyTo: replyTo || user });
+    return;
+  }
   const key = process.env.RESEND_API_KEY;
-  if (!key || !to) return;
+  if (!key) return;
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Réservations <onboarding@resend.dev>', to: [to], subject, text }),
+    body: JSON.stringify({ from: process.env.EMAIL_FROM || 'Réservations <onboarding@resend.dev>', to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
     signal: AbortSignal.timeout(6000),
   });
   if (!r.ok) throw new Error('Resend ' + r.status + ' ' + (await r.text()).slice(0, 200));
@@ -339,13 +359,13 @@ async function notifier(P, A, r) {
     'Client : ' + r.nom, 'Téléphone : ' + r.tel, 'Email : ' + (r.email || '—'),
     'Adresse : ' + r.adresse, 'Remarques : ' + (r.remarques || '—'),
   ].join('\n');
-  await envoyer(A.email || process.env.EMAIL_ADMIN, '[' + A.nom + '] Nouvelle pose de borne : ' + jour + ' ' + r.creneauNom + ' – ' + r.nom, lignes);
+  await Promise.all([...new Set([adresseAdmin(), A.email].filter(Boolean))].map(to => envoyer(to, '[' + A.nom + '] Nouvelle pose de borne : ' + jour + ' ' + r.creneauNom + ' – ' + r.nom, lignes, { replyTo: r.email || undefined })));
   if (r.email) {
     await envoyer(r.email, 'Confirmation de la pose de votre borne – ' + P.entreprise,
       'Bonjour ' + r.nom + ',\n\nLe rendez-vous pour la pose de votre borne est confirmé :\n\n' +
       jour + ', ' + r.creneauNom.toLowerCase() + ' (' + r.horaire + ')\n' + r.adresse + '\n\nRéférence : ' + r.ref + '\n' +
       'Agence : ' + P.entreprise + ' ' + A.nom + '\n\n' +
-      (A.telephone ? 'Pour toute modification, appelez-nous au ' + A.telephone + '.\n\n' : '') + 'À bientôt,\n' + P.entreprise);
+      (A.telephone ? 'Pour toute modification, appelez-nous au ' + A.telephone + ' ou répondez simplement à cet e-mail.\n\n' : 'Pour toute modification, répondez simplement à cet e-mail.\n\n') + 'À bientôt,\n' + P.entreprise + ' ' + A.nom, { replyTo: A.email || adresseAdmin() || undefined });
   }
 }
 
@@ -417,7 +437,7 @@ async function routeAdmin(route, req, origin) {
     resas.forEach(r => { r.agence = agenceResa(P, r); });
     indispos.forEach(x => { if (!x.agence) x.agence = P.agences[0].id; });
     resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
-    return { ok: true, params: P, resas, indispos, ics: origin + '/api/agenda.ics?cle=' + cleIcs(), emails: !!process.env.RESEND_API_KEY };
+    return { ok: true, params: P, resas, indispos, ics: origin + '/api/agenda.ics?cle=' + cleIcs(), emails: emailsActifs(), emailAdmin: adresseAdmin() };
   }
   const body = await req.json().catch(() => ({}));
   if (route === 'admin/params') {
@@ -443,6 +463,15 @@ async function routeAdmin(route, req, origin) {
       .map(x => ({ date: x.date, agence: txt(x.agence, 40), creneau: txt(x.creneau, 24) || 'tous', motif: txt(x.motif, 80) }));
     await store().setJSON('indispos', liste);
     return { ok: true, indispos: liste };
+  }
+  if (route === 'admin/test-email') {
+    if (!emailsActifs()) return { ok: false, message: 'Envoi d’e-mails non configuré (SMTP_USER et SMTP_PASSWORD manquants dans Netlify).' };
+    try {
+      await envoyer(adresseAdmin(), 'Test – réservations NordCharge', 'Ceci est un e-mail de test envoyé par votre système de réservation.\nSi vous le recevez, les confirmations fonctionnent.');
+      return { ok: true, message: 'E-mail de test envoyé à ' + adresseAdmin() + '. Vérifiez votre boîte (et les indésirables).' };
+    } catch (e) {
+      return { ok: false, message: 'Échec de l’envoi : ' + String(e.message || e).slice(0, 200) };
+    }
   }
   if (route === 'admin/km') {
     // { agence, dates: [...] } → { 'AAAA-MM-JJ': km max par la route entre les poses du jour }

@@ -307,9 +307,15 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     if (!j.params.agences.some(a => a.id === AG)) AG = j.params.agences[0].id;
     rendreAgSel();
     $('lien').textContent = location.origin + '/';
-    $('mailinfo').innerHTML = j.emails
-      ? '<h2 style="font-size:19px">Emails</h2><p class="mut">Activés : vous et vos clients recevez une confirmation à chaque réservation.</p>'
-      : '<h2 style="font-size:19px">Emails</h2><p class="mut">Désactivés. Pour recevoir un email à chaque réservation et en envoyer un au client, ajoutez RESEND_API_KEY, EMAIL_FROM et EMAIL_ADMIN dans les variables d’environnement Netlify.</p>';
+    $('mailinfo').innerHTML = '<h2 style="font-size:19px">E-mails de confirmation</h2>' + (j.emails
+      ? '<p class="mut">Activés. À chaque réservation, le client reçoit sa confirmation et ' + esc(j.emailAdmin) + ' reçoit une alerte (ainsi que l’e-mail de l’agence s’il est renseigné).</p>'
+      : '<p class="mut">Désactivés. Ajoutez SMTP_USER et SMTP_PASSWORD dans les variables d’environnement Netlify.</p>') +
+      '<button class="btn sec pt" id="testMail" type="button">Envoyer un e-mail de test</button><div class="msg" id="testMsg"></div>';
+    $('testMail').onclick = async () => {
+      $('testMsg').className = 'msg'; $('testMsg').textContent = 'Envoi…';
+      const r = await api('admin/test-email', {}).catch(() => ({ ok: false, message: 'Erreur réseau.' }));
+      $('testMsg').className = r.ok ? 'msg' : 'msg err'; $('testMsg').textContent = r.message;
+    };
     toutRendre();
   }
   function toutRendre() {
