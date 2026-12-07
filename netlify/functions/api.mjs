@@ -29,9 +29,9 @@ const CRENEAUX_DEFAUT = [
 ];
 const AGENCE_DEFAUT = {
   id: 'agence', nom: 'Agence', adresse: '', lat: null, lng: null,
-  rayon: 50,             // secteur : km à vol d'oiseau autour de l'agence (0 = pas de limite)
+  rayon: 0,              // secteur : km à vol d'oiseau autour de l'agence (0 = pas de limite → agence la plus proche)
   telephone: '', email: '',
-  kmMax: 40,             // km max entre deux poses du même jour (0 = pas de limite)
+  kmMax: 50,             // km max entre deux rendez-vous du même jour (0 = pas de limite)
   mode: 'route',         // 'route' = km par la route, 'vol' = vol d'oiseau
   jours: [1, 2, 3, 4, 5],// 1 = lundi … 7 = dimanche
   delai: 2, horizon: 45,
@@ -65,7 +65,7 @@ async function params() {
   const { data } = await lire('params', {});
   let P;
   if (Array.isArray(data.agences) && data.agences.length) {
-    P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: data.agences.map(a => ({ ...AGENCE_DEFAUT, ...a })) };
+    P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: data.agences.map(a => ({ ...AGENCE_DEFAUT, ...a })), regle50: !!data.regle50 };
   } else if (data.creneaux) { // ancien format : devient l'agence d'Arras
     const arras = { ...AGENCE_DEFAUT, id: 'arras', nom: 'Arras', adresse: data.depot || 'Arras', rayon: data.kmDepot || 50,
       telephone: data.telephone || '', kmMax: data.kmMax ?? 40, mode: data.mode || 'route', jours: data.jours || [1, 2, 3, 4, 5],
@@ -73,6 +73,11 @@ async function params() {
     P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: [arras, { ...structuredClone(DEFAUT.agences[1]), creneaux: data.creneaux }] };
   } else {
     P = structuredClone(DEFAUT);
+  }
+  if (!data.regle50) { // demande du 07/12 : 50 km entre rendez-vous, pas de limite autour des agences
+    P.agences.forEach(a => { a.kmMax = 50; a.rayon = 0; });
+    P.regle50 = true;
+    if (data.agences || data.creneaux) await store().setJSON('params', P);
   }
   for (const a of P.agences) {
     if ((a.lat == null || a.lng == null) && a.adresse) {
@@ -365,14 +370,14 @@ async function nettoyerParams(p, ancien) {
     else if (adresse) { const g = await geocoder(adresse).catch(() => null); if (g) { lat = g.lat; lng = g.lng; } }
     agences.push({
       id, nom: txt(a.nom, 60) || 'Agence ' + (k + 1), adresse, lat, lng,
-      rayon: n(a.rayon, 0, 1000, 50), telephone: txt(a.telephone, 30), email: txt(a.email, 120),
-      kmMax: n(a.kmMax, 0, 1000, 40), mode: a.mode === 'vol' ? 'vol' : 'route',
+      rayon: n(a.rayon, 0, 1000, 0), telephone: txt(a.telephone, 30), email: txt(a.email, 120),
+      kmMax: n(a.kmMax, 0, 1000, 50), mode: a.mode === 'vol' ? 'vol' : 'route',
       jours: (Array.isArray(a.jours) ? a.jours : []).map(Number).filter(x => x >= 1 && x <= 7),
       delai: Math.round(n(a.delai, 0, 60, 2)), horizon: Math.round(n(a.horizon, 1, 365, 45)),
       creneaux: creneaux.length ? creneaux : CRENEAUX_DEFAUT,
     });
   }
-  return { entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise, agences: agences.length ? agences : ancien.agences };
+  return { entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise, agences: agences.length ? agences : ancien.agences, regle50: true };
 }
 
 async function routeAdmin(route, req, origin) {

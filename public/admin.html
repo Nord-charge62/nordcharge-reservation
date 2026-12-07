@@ -161,14 +161,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     </div>
     <div class="row">
       <div><label for="r-adr">Adresse de l’agence</label><input id="r-adr" placeholder="Rue, code postal, ville"></div>
-      <div><label for="r-ray">Secteur d’intervention (km autour de l’agence)</label><input id="r-ray" type="number" min="0" step="1" inputmode="numeric"><p class="mut">À vol d’oiseau. 0 = pas de limite. Si deux agences couvrent une adresse, la plus proche la prend.</p></div>
+      <div><label for="r-ray">Distance max client ↔ agence (km)</label><input id="r-ray" type="number" min="0" step="1" inputmode="numeric"><p class="mut">Laissez 0 : chaque client est rattaché à l’agence la plus proche. Mettez un nombre seulement pour refuser les clients trop loin.</p></div>
     </div>
     <label for="r-mail">E-mail de l’agence (notifications)</label><input id="r-mail" type="email">
   </div>
   <div class="card">
     <h2 style="font-size:19px">Distances</h2>
     <div class="row">
-      <div><label for="r-km">Km max entre 2 poses du même jour</label><input id="r-km" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
+      <div><label for="r-km">Km max entre 2 rendez-vous du même jour</label><input id="r-km" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
       <div><label for="r-mode">Calcul</label><select id="r-mode"><option value="route">Km par la route</option><option value="vol">Vol d’oiseau</option></select></div>
     </div>
   </div>
