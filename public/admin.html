@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>NordCharge – Planning des poses</title>
+<link rel="icon" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f6fd,#0e1220);--card:light-dark(#fff,#171c2e);--ink:light-dark(#141a33,#eef1fb);--mut:light-dark(#5d6585,#a3abc8);--line:light-dark(#dfe4f3,#2a3150);--blue:#2340c8;--blue2:light-dark(#e8ecfb,#1f2852);--lk:light-dark(#2340c8,#9fb0ff);--coral:#ff5a36;--ok:#14855a}
+:root{color-scheme:light dark;--bg:light-dark(#f3f7f4,#0d1410);--card:light-dark(#fff,#15201a);--ink:light-dark(#13201a,#eef6f0);--mut:light-dark(#56685d,#a5bcad);--line:light-dark(#dbe7df,#26372c);--blue:#0d5c34;--blue2:light-dark(#e6f6ec,#163626);--lk:light-dark(#0d5c34,#7fdca6);--coral:#009a52;--ok:#14855a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
 h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.logo{display:flex;align-items:center;gap:12px}.logo img{height:64px;width:auto;background:#fff;border-radius:12px;padding:4px 8px}
 header{background:var(--blue);color:#fff;padding:18px max(4vw,14px) 0}
 .wrap{max-width:900px;margin:0 auto}
 header h1{font-size:24px}
@@ -38,6 +40,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 <body>
 
 <section id="login" class="card" hidden>
+  <img src="/logo.png" alt="NordCharge" style="height:80px;display:block;margin-bottom:12px">
   <h1>NordCharge – Planning</h1>
   <p class="mut">Entrez le mot de passe défini dans Netlify (ADMIN_PASSWORD).</p>
   <form id="fl"><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required>
@@ -47,7 +50,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 
 <div id="app" hidden>
 <header><div class="wrap">
-  <div class="top"><h1 id="titre">Réservations</h1>
+  <div class="top"><div class="logo"><img src="/logo.png" alt="NordCharge" style="height:44px"><h1 id="titre">NordCharge</h1></div>
     <div class="acts"><button class="btn pt" id="oAdd">+ Ajouter une réservation</button><button class="btn pt clair" id="oLien">Envoyer le lien</button></div></div>
   <nav class="tabs" id="tabs">
     <button data-t="plan" class="on">Planning</button>

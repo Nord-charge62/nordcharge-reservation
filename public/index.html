@@ -5,17 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Réserver la pose de votre borne</title>
 <meta name="description" content="Réservez en ligne le créneau de pose de votre borne de recharge NordCharge.">
+<link rel="icon" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: pratique, rassurant. IDEA: un bon d'intervention qu'on remplit en 3 étapes.
    PICTURE: la liste des jours avec ses deux cases matin/après-midi. COLOUR: cobalt + blanc + corail.
    TYPE: Archivo + Inter. LAYOUT: une colonne calme, 640px max. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f6fd,#0e1220);--card:light-dark(#fff,#171c2e);--ink:light-dark(#141a33,#eef1fb);--mut:light-dark(#5d6585,#a3abc8);--line:light-dark(#dfe4f3,#2a3150);--blue:#2340c8;--blue2:light-dark(#e8ecfb,#1f2852);--coral:#ff5a36;--ok:#14855a}
+:root{color-scheme:light dark;--bg:light-dark(#f3f7f4,#0d1410);--card:light-dark(#fff,#15201a);--ink:light-dark(#13201a,#eef6f0);--mut:light-dark(#56685d,#a5bcad);--line:light-dark(#dbe7df,#26372c);--blue:#0d5c34;--blue2:light-dark(#e6f6ec,#163626);--coral:#009a52;--ok:#14855a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
 h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.logo{display:flex;align-items:center;gap:12px}.logo img{height:clamp(72px,14vw,96px);width:auto;background:#fff;border-radius:12px;padding:4px 8px}
 header{background:var(--blue);color:#fff;padding:28px max(5vw,18px) 70px}
 .wrap{max-width:640px;margin:0 auto}
 .ent{font-weight:600;opacity:.85;font-size:15px}
@@ -24,7 +26,7 @@ header h1{font-size:clamp(30px,6vw,42px);margin-top:6px}
 .steps span{flex:1;border-top:4px solid rgba(255,255,255,.3);padding-top:6px;opacity:.7}
 .steps span.on{border-color:#fff;opacity:1;font-weight:600}
 main{padding:0 max(5vw,14px) 48px;margin-top:-46px}
-.card{background:var(--card);border-radius:16px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgba(20,26,51,.12);border:1px solid var(--line)}
+.card{background:var(--card);border-radius:16px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgba(13,40,25,.12);border:1px solid var(--line)}
 h2{font-size:22px;margin-bottom:6px}
 .sub{color:var(--mut);margin:0 0 16px}
 label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
@@ -33,7 +35,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:10px;background:var(--coral);color:#fff;font:600 16px Inter,sans-serif;cursor:pointer;margin-top:18px;width:100%}
 .btn[disabled]{opacity:.55;cursor:wait}
 .lien{background:none;border:0;color:var(--blue);font:600 14px Inter,sans-serif;cursor:pointer;padding:8px 0;min-height:44px}
-:root[data-theme=dark] .lien,.lien{color:light-dark(var(--blue),#9fb0ff)}
+:root[data-theme=dark] .lien,.lien{color:light-dark(var(--blue),#7fdca6)}
 .err{background:light-dark(#fff1ed,#3a1a12);color:light-dark(#a3260b,#ffb4a2);border-radius:10px;padding:12px 14px;margin-top:14px}
 .err:empty{display:none}
 .adr{display:flex;gap:10px;align-items:flex-start;background:var(--blue2);border-radius:10px;padding:12px 14px;margin-bottom:6px}
@@ -43,7 +45,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
 </head>
 <body>
 <header><div class="wrap">
-  <div class="ent" id="ent">&nbsp;</div>
+  <div class="logo"><img src="/logo.png" alt="NordCharge"><div class="ent" id="ent">NordCharge</div></div>
   <h1>Réservez la pose de votre borne</h1>
   <div class="steps" aria-hidden="true"><span id="s1" class="on">1. Adresse</span><span id="s2">2. Créneau</span><span id="s3">3. Coordonnées</span></div>
 </div></header>
@@ -62,7 +64,7 @@ input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in s
 .slot:hover{background:var(--blue2)}
 .slot[disabled]{border-color:var(--line);color:var(--mut);background:transparent;cursor:default;text-decoration:line-through}
 .slot.sel{background:var(--coral);border-color:var(--coral);color:#fff}
-:root .slot{color:light-dark(var(--blue),#9fb0ff);border-color:light-dark(var(--blue),#5d74e8)}
+:root .slot{color:light-dark(var(--blue),#7fdca6);border-color:light-dark(var(--blue),#3f9a68)}
 .vide{text-align:center;padding:28px 10px;color:var(--mut)}
 .skel{height:56px;border-radius:10px;background:var(--blue2);margin:10px 0;animation:p 1.2s infinite alternate}
 @keyframes p{to{opacity:.4}}
