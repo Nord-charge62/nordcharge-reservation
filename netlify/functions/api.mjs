@@ -185,8 +185,8 @@ async function distancesDepuis(point, cibles, mode, limite) {
 }
 
 /**
- * Agence qui couvre l'adresse : celle demandée si elle la couvre,
- * sinon la plus proche parmi celles qui la couvrent. null = hors secteur.
+ * Agence qui prend le client : la plus proche de son adresse (parmi celles dont la distance max
+ * client ↔ agence est respectée). null = hors secteur.
  */
 function choisirAgence(point, P, prefere) {
   const couvre = P.agences.map(a => {
@@ -195,7 +195,10 @@ function choisirAgence(point, P, prefere) {
     return { a, km, ok: !(a.rayon > 0) || km <= a.rayon };
   }).filter(x => x.ok).sort((x, y) => x.km - y.km);
   if (!couvre.length) return null;
-  return (couvre.find(x => x.a.id === prefere) || couvre[0]).a;
+  // Toujours l'agence la plus proche, quel que soit le lien reçu ; le lien ne départage qu'en cas d'égalité.
+  const best = couvre[0];
+  const pref = couvre.find(x => x.a.id === prefere);
+  return (pref && pref.km - best.km < 0.5 ? pref : best).a;
 }
 
 /* ---------------- Règles de disponibilité ---------------- */
