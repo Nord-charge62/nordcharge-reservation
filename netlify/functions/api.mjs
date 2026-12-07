@@ -69,7 +69,7 @@ async function params() {
   const { data } = await lire('params', {});
   let P;
   if (Array.isArray(data.agences) && data.agences.length) {
-    P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: data.agences.map(a => ({ ...AGENCE_DEFAUT, ...a })), regle50: !!data.regle50, places0712: !!data.places0712, km0712: !!data.km0712 };
+    P = { entreprise: data.entreprise || DEFAUT.entreprise, agences: data.agences.map(a => ({ ...AGENCE_DEFAUT, ...a })), regle50: !!data.regle50, places0712: !!data.places0712, km0712: !!data.km0712, fix0712b: !!data.fix0712b };
   } else if (data.creneaux) { // ancien format : devient l'agence d'Arras
     const arras = { ...AGENCE_DEFAUT, id: 'arras', nom: 'Arras', adresse: data.depot || 'Arras', rayon: data.kmDepot || 50,
       telephone: data.telephone || '', kmMax: data.kmMax ?? 40, mode: data.mode || 'route', jours: data.jours || [1, 2, 3, 4, 5],
@@ -93,6 +93,12 @@ async function params() {
     const fixer = (id, cap) => { const a = P.agences.find(x => x.id === id); if (a) a.creneaux = a.creneaux.map(c => ({ ...c, cap })); };
     fixer('arras', 2); fixer('guines', 1);
     P.places0712 = true;
+    await store().setJSON('params', P);
+  }
+  if (!data.fix0712b) { // remise des bons réglages (écrasés par une page admin restée ouverte)
+    const fixer = (id, km, cap) => { const a = P.agences.find(x => x.id === id); if (a) { a.kmMax = km; a.delai = 8; a.creneaux = a.creneaux.map(c => ({ ...c, cap })); } };
+    fixer('arras', 50, 2); fixer('guines', 35, 1);
+    P.fix0712b = true;
     await store().setJSON('params', P);
   }
   for (const a of P.agences) {
@@ -428,7 +434,7 @@ async function nettoyerParams(p, ancien) {
       creneaux: creneaux.length ? creneaux : CRENEAUX_DEFAUT,
     });
   }
-  return { entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise, agences: agences.length ? agences : ancien.agences, regle50: true, places0712: true, km0712: true };
+  return { entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise, agences: agences.length ? agences : ancien.agences, regle50: true, places0712: true, km0712: true, fix0712b: true };
 }
 
 async function routeAdmin(route, req, origin) {
@@ -441,7 +447,13 @@ async function routeAdmin(route, req, origin) {
   }
   const body = await req.json().catch(() => ({}));
   if (route === 'admin/params') {
-    const P = await nettoyerParams(body.params || {}, await params());
+    const actuel = await params();
+    let brut = body.params || {};
+    if (body.agence) { // n'enregistre que l'agence modifiée, sur la base des réglages actuels
+      brut = { entreprise: body.entreprise || actuel.entreprise,
+        agences: actuel.agences.map(a => a.id === body.agence.id ? body.agence : a) };
+    }
+    const P = await nettoyerParams(brut, actuel);
     await store().setJSON('params', P);
     const sansAdresse = P.agences.filter(a => a.adresse && a.lat == null).map(a => a.nom);
     return { ok: true, params: P, avertissement: sansAdresse.length ? 'Adresse introuvable pour : ' + sansAdresse.join(', ') + '. Vérifiez-la.' : '' };
