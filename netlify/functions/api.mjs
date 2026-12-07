@@ -201,6 +201,22 @@ function choisirAgence(point, P, prefere) {
   return (pref && pref.km - best.km < 0.5 ? pref : best).a;
 }
 
+const memoKm = new Map();
+/** Plus grande distance par la route entre des points (une seule requête OSRM). */
+async function kmMaxEntre(pts) {
+  const k = pts.map(p => (+p.lng).toFixed(4) + ',' + (+p.lat).toFixed(4)).sort().join(';');
+  if (memoKm.has(k)) return memoKm.get(k);
+  let max = 0;
+  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) max = Math.max(max, volOiseau(pts[i], pts[j]) * 1.3);
+  try {
+    const r = await fetch('https://router.project-osrm.org/table/v1/driving/' + k + '?annotations=distance', { signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    if (j.code === 'Ok') max = Math.max(...j.distances.flat().filter(x => x != null)) / 1000;
+  } catch (e) { console.warn('Itinéraire indisponible, estimation :', e.message); }
+  memoKm.set(k, max);
+  return max;
+}
+
 /* ---------------- Règles de disponibilité ---------------- */
 
 /** resasDuJour : réservations actives du jour pour l'agence, chacune avec .km = distance au client. */
@@ -427,6 +443,20 @@ async function routeAdmin(route, req, origin) {
       .map(x => ({ date: x.date, agence: txt(x.agence, 40), creneau: txt(x.creneau, 24) || 'tous', motif: txt(x.motif, 80) }));
     await store().setJSON('indispos', liste);
     return { ok: true, indispos: liste };
+  }
+  if (route === 'admin/km') {
+    // { agence, dates: [...] } → { 'AAAA-MM-JJ': km max par la route entre les poses du jour }
+    const P = await params();
+    const A = agenceDe(P, body.agence) || P.agences[0];
+    const { data: resas } = await lire('resas', []);
+    const dates = (Array.isArray(body.dates) ? body.dates : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(0, 21);
+    const out = {};
+    for (const d of dates) {
+      const pts = actives(P, resas, A, r => r.date === d).filter(r => r.lat != null && r.lng != null);
+      if (pts.length < 2) continue;
+      out[d] = Math.round(await kmMaxEntre(pts));
+    }
+    return { ok: true, km: out };
   }
   if (route === 'admin/ajouter') {
     const f = body.form || {};

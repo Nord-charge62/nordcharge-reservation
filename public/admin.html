@@ -9,14 +9,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f7f4,#0d1410);--card:light-dark(#fff,#15201a);--ink:light-dark(#13201a,#eef6f0);--mut:light-dark(#56685d,#a5bcad);--line:light-dark(#dbe7df,#26372c);--blue:#0d5c34;--blue2:light-dark(#e6f6ec,#163626);--lk:light-dark(#0d5c34,#7fdca6);--coral:#009a52;--ok:#14855a}
+:root{color-scheme:light dark;--zone:light-dark(#fff4cc,#3a3010);--zoneb:light-dark(#e8c552,#8a7020);--bg:light-dark(#f3f7f4,#0d1410);--card:light-dark(#fff,#15201a);--ink:light-dark(#13201a,#eef6f0);--mut:light-dark(#56685d,#a5bcad);--line:light-dark(#dbe7df,#26372c);--blue:#0d5c34;--blue2:light-dark(#e6f6ec,#163626);--lk:light-dark(#0d5c34,#7fdca6);--coral:#009a52;--ok:#14855a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
 h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .logo{display:flex;align-items:center;gap:12px}.logo img{height:64px;width:auto;background:#fff;border-radius:12px;padding:4px 8px}
 header{background:var(--blue);color:#fff;padding:18px max(4vw,14px) 0}
-.wrap{max-width:900px;margin:0 auto}
+.wrap{max-width:1440px;margin:0 auto}
+#t-rdv,#t-ind,#t-reg,#t-part{max-width:900px;margin:0 auto}
 header h1{font-size:24px}
 .tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
 .tabs button{flex:none;background:none;border:0;color:#fff;opacity:.75;font:600 15px Inter,sans-serif;padding:12px 14px;border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
@@ -90,21 +91,40 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .top .logo{flex-wrap:wrap}
 @media(max-width:600px){.agsel{flex-basis:100%;width:100%}}
 .agsel{width:auto;font:600 16px Inter,sans-serif;padding:8px 34px 8px 12px;border:0;border-radius:9px;background:#fff;color:var(--blue);min-height:44px}
-.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.nav b{font-family:Archivo,sans-serif;font-size:18px;text-align:center}
-.pj{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
-.pj.auj{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
-.pj h3{margin:0 0 8px;font:600 16px Inter,sans-serif}
-.pj h3::first-letter{text-transform:uppercase}
-.pcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
-.pc{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;min-height:64px}
-.pc .h{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
-.pc .h b{color:var(--ink)}
-.pc.plein{background:var(--blue2);border-style:solid}
-.pc.bloque{background:repeating-linear-gradient(-45deg,transparent 0 8px,var(--blue2) 8px 16px)}
-.pr{display:block;width:100%;text-align:left;background:var(--blue);color:#fff;border:0;border-radius:7px;padding:6px 8px;margin-top:4px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:36px}
-.pr.fait{background:var(--ok)}
-.plus{display:block;width:100%;background:none;border:0;color:var(--lk);font:600 14px Inter,sans-serif;text-align:left;padding:6px 0;cursor:pointer;min-height:36px}
+.ptete{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.ptete h2{font-size:clamp(24px,3vw,32px)}
+.ptete p{margin:4px 0 0;color:var(--mut)}
+.pnav{display:flex;gap:8px;flex-wrap:wrap}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:0 0 16px}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:16px;height:16px;border-radius:4px;display:inline-block}
+.i-res{background:var(--blue2)}.i-lib{border:1.5px dashed var(--line);background:var(--card)}
+.i-zone{background:var(--zone);border:1.5px dashed var(--zoneb)}.i-blo{background:repeating-linear-gradient(-45deg,var(--line) 0 3px,transparent 3px 6px)}
+.sem{display:grid;grid-template-columns:repeat(var(--nj,5),minmax(0,1fr));gap:12px;margin-bottom:14px}
+.jr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.jr.auj{border:2px solid var(--blue);padding:11px}
+.jr.passe{opacity:.7}
+.jr .t{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.jr .t b{font-size:17px;text-transform:capitalize}.jr .t span{color:var(--mut);font-size:15px;white-space:nowrap}
+.cx{border-radius:10px;padding:10px 12px}
+.cx .cn,.cl .cn{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:6px;align-items:center}
+.cl{display:block;width:100%;text-align:left;background:var(--blue2);border:0;border-radius:10px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
+.cl+.cl{margin-top:6px}
+.cl b{display:block;font-size:16px;line-height:1.3;margin-top:2px}
+.cl .v{display:block;font-size:15px}
+.cl .ad{display:block;font-size:13px;color:var(--mut);margin-top:4px;overflow-wrap:anywhere}
+.cl a{color:var(--lk);font-weight:600;font-size:14px;text-decoration:none;display:inline-block;margin-top:4px;white-space:nowrap}
+.cl.fait{background:light-dark(#e3f3ea,#183a27)}.cl.fait b::after{content:" · terminée";font-weight:400;font-size:13px;color:var(--mut)}
+.neuf{background:var(--ok);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+.lib{border:1.5px dashed var(--line);background:var(--card);width:100%;text-align:left;font:inherit;cursor:pointer;color:var(--mut);min-height:72px}
+.lib.zone{background:var(--zone);border-color:var(--zoneb);color:light-dark(#8a6100,#ffd88a)}
+.lib .ok{display:block;font-size:15px;margin-top:2px}
+.lib.passe{cursor:default}
+.blo{background:repeating-linear-gradient(-45deg,var(--blue2) 0 6px,transparent 6px 12px);border:1px solid var(--line);color:var(--mut);min-height:72px}
+.kmj{font-size:13px;color:var(--mut);margin-top:auto;padding-top:4px}
+.kmj.trop{color:light-dark(#a3260b,#ffb4a2);font-weight:600}
+@media(max-width:1100px){.sem{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
+@media(max-width:560px){.sem{grid-template-columns:1fr}}
 .modal{position:fixed;inset:0;background:rgba(10,14,30,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto;z-index:10}
 .modal[hidden]{display:none}
 .modal .card{width:100%;max-width:520px;margin:0}
@@ -114,7 +134,11 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 </style>
 <section id="t-plan">
-  <div class="nav"><button class="btn sec pt" id="pPrev" aria-label="Semaine précédente">‹</button><b id="pTit"></b><button class="btn sec pt" id="pNext" aria-label="Semaine suivante">›</button></div>
+  <div class="ptete">
+    <div><h2>Planning des poses</h2><p id="pTit"></p></div>
+    <div class="pnav"><button class="btn sec pt" id="pPrev">‹ Semaine préc.</button><button class="btn sec pt" id="pAuj">Aujourd’hui</button><button class="btn sec pt" id="pNext">Semaine suiv. ›</button></div>
+  </div>
+  <div class="leg"><span><i class="i-res"></i>Réservé</span><span><i class="i-lib"></i>Libre pour tous</span><span><i class="i-zone"></i>Libre, même zone uniquement</span><span><i class="i-blo"></i>Bloqué</span></div>
   <div id="pList"></div>
 </section>
 
@@ -358,7 +382,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   async function changerStatut(id, statut) {
     const j = await api('admin/statut', { id, statut });
-    if (j.ok) { const r = D.resas.find(x => x.id === id); if (r) r.statut = statut; }
+    if (j.ok) { const r = D.resas.find(x => x.id === id); if (r) r.statut = statut; viderKm(); rendrePlan(); }
     rendreRdv();
   }
   $('vue').addEventListener('change', rendreRdv);
@@ -454,30 +478,71 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   /* ----- Planning ----- */
   let semaine = 0;
+  const KM = {};
+  const ville = r => ((r.adresse || '').match(/\d{5}\s+(.+)$/) || [, r.adresse || ''])[1];
+  const rueDe = r => (r.adresse || '').replace(/\s*\d{5}\s+.+$/, '');
   function rendrePlan() {
     const P = A(), auj = isoLocal(new Date());
     const l = new Date(); l.setHours(12); l.setDate(l.getDate() - ((l.getDay() + 6) % 7) + semaine * 7);
+    const jt = [1, 2, 3, 4, 5, 6, 7].filter(n => P.jours.includes(n));
     const jours = [];
-    for (let i = 0; i < 7; i++) { const d = new Date(l); d.setDate(l.getDate() + i); if (P.jours.includes(i + 1) || RS().some(r => r.date === isoLocal(d) && r.statut !== 'Annulée')) jours.push(d); }
-    const fin = new Date(l); fin.setDate(l.getDate() + 6);
+    for (let s = 0; s < 2; s++) for (let i = 0; i < 7; i++) {
+      const d = new Date(l); d.setDate(l.getDate() + s * 7 + i);
+      if (jt.includes(i + 1) || RS().some(r => r.date === isoLocal(d) && r.statut !== 'Annulée')) jours.push({ d, s });
+    }
+    const fin = jours.length ? jours[jours.length - 1].d : new Date(l.getTime() + 13 * 864e5);
+    const isoL = isoLocal(l), isoF = isoLocal(fin);
+    const n = RS().filter(r => r.statut !== 'Annulée' && r.date >= isoL && r.date <= isoF).length;
     const f = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-    $('pTit').textContent = (semaine === 0 ? 'Cette semaine · ' : '') + f(l) + ' – ' + f(fin);
-    $('pList').innerHTML = jours.map(d => {
-      const iso = isoLocal(d);
-      const cells = P.creneaux.map(c => {
-        const rs = RS().filter(r => r.date === iso && r.creneau === c.id && r.statut !== 'Annulée');
+    $('pTit').textContent = 'Du ' + f(l) + ' au ' + f(fin) + ', ' + n + ' pose' + (n > 1 ? 's' : '') + ' réservée' + (n > 1 ? 's' : '') +
+      (D.params.agences.length > 1 ? ' · agence ' + P.nom : '');
+    const nj = Math.max(...[0, 1].map(s => jours.filter(x => x.s === s).length), 1);
+    const recent = Date.now() - 3 * 864e5;
+    const carte = ({ d }) => {
+      const iso = isoLocal(d), passe = iso < auj;
+      const duJour = RS().filter(r => r.date === iso && r.statut !== 'Annulée');
+      const villes = [...new Set(duJour.map(ville))];
+      const cr = P.creneaux.map(c => {
+        const rs = duJour.filter(r => r.creneau === c.id);
         const bloque = D.indispos.some(x => x.date === iso && x.agence === P.id && (x.creneau === 'tous' || x.creneau === c.id));
-        return '<div class="pc' + (bloque ? ' bloque' : rs.length >= c.cap ? ' plein' : '') + '"><div class="h"><b>' + esc(c.nom) + '</b><span>' +
-          (bloque ? 'Bloqué' : rs.length + ' / ' + c.cap) + '</span></div>' +
-          rs.map(r => '<button class="pr' + (r.statut === 'Terminée' ? ' fait' : '') + '" data-voir="' + esc(r.id) + '">' + esc(r.nom) + ' · ' + esc((r.adresse.match(/\d{5}\s+(.+)$/) || [, r.adresse])[1]) + '</button>').join('') +
-          (!bloque && rs.length < c.cap && iso >= auj ? '<button class="plus" data-add="' + iso + '|' + esc(c.id) + '">+ Ajouter</button>' : '') + '</div>';
+        let html = rs.map(r => '<button class="cl' + (r.statut === 'Terminée' ? ' fait' : '') + '" data-voir="' + esc(r.id) + '">' +
+          '<span class="cn"><span>' + esc(c.nom) + '</span>' + (!r.parAdmin && r.creeLe && Date.parse(r.creeLe) > recent ? '<span class="neuf">Nouveau</span>' : '') + '</span>' +
+          '<b>' + esc(r.nom) + '</b><span class="v">' + esc(ville(r)) + '</span>' +
+          '<span class="ad">' + esc(rueDe(r)) + '</span>' +
+          (r.tel ? '<a href="tel:' + esc(r.tel.replace(/[^\d+]/g, '')) + '">' + esc(r.tel) + '</a>' : '') + '</button>').join('');
+        const reste = c.cap - rs.length;
+        if (bloque && !rs.length) html += '<div class="cx blo"><span class="cn">' + esc(c.nom) + '</span>Bloqué</div>';
+        else if (reste > 0 && !bloque) {
+          const zone = duJour.length > 0 && P.kmMax > 0;
+          const txt = passe ? 'Libre' : zone ? 'Libre, à ' + P.kmMax + ' km max de ' + villes.join(', ') : 'Libre pour tous';
+          html += '<button class="cx lib' + (zone ? ' zone' : '') + (passe ? ' passe' : '') + '"' + (passe ? ' disabled' : ' data-add="' + iso + '|' + esc(c.id) + '"') + '>' +
+            '<span class="cn">' + esc(c.nom) + (c.cap > 1 ? '<span>' + reste + ' place' + (reste > 1 ? 's' : '') + '</span>' : '') + '</span><span class="ok">' + esc(txt) + '</span></button>';
+        }
+        return html;
       }).join('');
-      return '<div class="pj' + (iso === auj ? ' auj' : '') + '"><h3>' + esc(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + '</h3><div class="pcs">' + cells + '</div></div>';
-    }).join('') || '<div class="vide">Aucun jour travaillé cette semaine.</div>';
+      const km = KM[P.id + iso];
+      const kmTxt = duJour.length < 2 ? '' : '<div class="kmj' + (km > P.kmMax && P.kmMax > 0 ? ' trop' : '') + '" data-km="' + iso + '">' +
+        (km == null ? 'Calcul des km…' : km + ' km par la route entre ' + (duJour.length === 2 ? 'les deux poses' : 'les poses les plus éloignées')) + '</div>';
+      return '<div class="jr' + (iso === auj ? ' auj' : '') + (passe ? ' passe' : '') + '"><div class="t"><b>' + esc(d.toLocaleDateString('fr-FR', { weekday: 'long' })) +
+        '</b><span>' + esc(d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })) + '</span></div>' + cr + kmTxt + '</div>';
+    };
+    $('pList').innerHTML = [0, 1].map(s => '<div class="sem" style="--nj:' + nj + '">' + jours.filter(x => x.s === s).map(carte).join('') + '</div>').join('') ||
+      '<div class="vide">Aucun jour travaillé.</div>';
+    const manque = jours.map(x => isoLocal(x.d)).filter(iso => KM[P.id + iso] == null &&
+      RS().filter(r => r.date === iso && r.statut !== 'Annulée').length > 1);
+    if (manque.length) api('admin/km', { agence: P.id, dates: manque }).then(j => {
+      if (!j.ok) return;
+      Object.entries(j.km).forEach(([d, v]) => { KM[P.id + d] = v; });
+      manque.forEach(d => { if (KM[P.id + d] == null) KM[P.id + d] = '?'; });
+      if (A().id === P.id) rendrePlan();
+    }).catch(() => {});
   }
+  const viderKm = () => Object.keys(KM).forEach(k => delete KM[k]);
   $('pPrev').addEventListener('click', () => { semaine--; rendrePlan(); });
   $('pNext').addEventListener('click', () => { semaine++; rendrePlan(); });
+  $('pAuj').addEventListener('click', () => { semaine = 0; rendrePlan(); });
   $('pList').addEventListener('click', e => {
+    if (e.target.closest('a[href^="tel:"]')) return;
     const a = e.target.closest('[data-add]');
     if (a) { const [d, c] = a.dataset.add.split('|'); ouvrirAjout(d, c); return; }
     const v = e.target.closest('[data-voir]');
@@ -511,7 +576,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
         if (j.peutForcer) { forcer = true; $('aSave').textContent = 'Enregistrer quand même'; }
         return;
       }
-      j.resa.agence = j.resa.agence || A().id; D.resas.push(j.resa); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
+      j.resa.agence = j.resa.agence || A().id; D.resas.push(j.resa); viderKm(); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
       $('mAdd').hidden = true; rendrePlan(); rendreRdv();
     } catch (err) { $('aerr').textContent = 'Enregistrement impossible.'; }
     finally { $('aSave').disabled = false; }
