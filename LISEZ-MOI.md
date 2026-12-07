@@ -25,13 +25,16 @@ Le glisser-déposer de Netlify ne fait pas fonctionner les fonctions : il faut p
 
 Pour modifier un fichier plus tard : modifiez-le sur GitHub, Netlify redéploie tout seul.
 
-## Emails (optionnel)
-Créez un compte gratuit sur resend.com, récupérez une clé API, puis ajoutez dans Netlify :
-- RESEND_API_KEY = la clé
-- EMAIL_ADMIN = votre adresse (vous êtes prévenu à chaque réservation)
-- EMAIL_FROM = "Votre Entreprise <rdv@votredomaine.fr>" (domaine à valider chez Resend ;
-  sans domaine validé, Resend n'envoie qu'à votre propre adresse)
-Puis redéployez.
+## E-mails de confirmation
+Envoyés depuis la boîte OVH direction@nord-charge.fr. Clés à mettre dans Netlify (Manage > Keys and secrets) :
+- SMTP_USER = direction@nord-charge.fr
+- SMTP_PASSWORD = mot de passe de cette boîte (cocher « Contains secret values »)
+Si le mot de passe de la boîte change, mettez à jour SMTP_PASSWORD puis redéployez.
+Test : admin > Lien & agenda > « Envoyer un e-mail de test ».
+
+## Agences
+Arras et Guînes ont chacune leur planning et leurs réglages (admin > menu en haut > Réglages).
+Le client est rattaché automatiquement à l'agence la plus proche de son adresse.
 
 ## Agenda
 Dans /admin > Lien & agenda, copiez le lien agenda et abonnez-vous-y depuis Google Agenda ou l'iPhone :
