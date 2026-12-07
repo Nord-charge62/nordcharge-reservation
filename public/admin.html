@@ -113,6 +113,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .cl b{display:block;font-size:16px;line-height:1.3;margin-top:2px}
 .cl .v{display:block;font-size:15px}
 .cl .ad{display:block;font-size:13px;color:var(--mut);margin-top:4px;overflow-wrap:anywhere}
+.cl .rq{display:block;font-size:13px;margin-top:4px;font-style:italic}
+.cl .hr{display:none}
 .cl a{color:var(--lk);font-weight:600;font-size:14px;text-decoration:none;display:inline-block;margin-top:4px;white-space:nowrap}
 .cl.fait{background:light-dark(#e3f3ea,#183a27)}.cl.fait b::after{content:" · terminée";font-weight:400;font-size:13px;color:var(--mut)}
 .neuf{background:var(--ok);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
@@ -123,6 +125,23 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .blo{background:repeating-linear-gradient(-45deg,var(--blue2) 0 6px,transparent 6px 12px);border:1px solid var(--line);color:var(--mut);min-height:72px}
 .kmj{font-size:13px;color:var(--mut);margin-top:auto;padding-top:4px}
 .kmj.trop{color:light-dark(#a3260b,#ffb4a2);font-weight:600}
+@media print{
+  @page{size:A4 landscape;margin:9mm}
+  :root{color-scheme:light}
+  body{background:#fff!important;color:#000;font-size:11px}
+  header,.pnav,.leg,.lib,.kmj,.neuf,.modal,#t-rdv,#t-ind,#t-reg,#t-part,#login{display:none!important}
+  main{padding:0}.wrap{max-width:none}
+  .ptete{margin:0 0 6px}.ptete h2{font-size:18px}.ptete p{color:#000;font-size:12px}
+  .sem{grid-template-columns:repeat(var(--nj,5),minmax(0,1fr))!important;gap:5px;break-after:page;margin:0}
+  .sem:last-child{break-after:auto}
+  .jr{border:1px solid #888!important;border-radius:4px;padding:5px!important;gap:4px;break-inside:avoid;opacity:1!important}
+  .jr .t b{font-size:13px}.jr .t span{color:#000;font-size:12px}
+  .cl{background:#fff!important;border:1px solid #bbb;border-radius:4px;padding:5px 6px;color:#000}
+  .cl b{font-size:12.5px}.cl .v{font-size:12px;font-weight:600}.cl .ad,.cl .rq{font-size:11px;color:#000}
+  .cl .hr{display:inline}.cl a{color:#000;font-size:12px}.cl .cn,.cx .cn{color:#000;font-size:10.5px}
+  .blo{background:#fff!important;border:1px dashed #999;min-height:0;padding:4px;color:#000}
+  .cl.fait b::after{content:""}
+}
 @media(max-width:1100px){.sem{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
 @media(max-width:560px){.sem{grid-template-columns:1fr}}
 .modal{position:fixed;inset:0;background:rgba(10,14,30,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto;z-index:10}
@@ -136,7 +155,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 <section id="t-plan">
   <div class="ptete">
     <div><h2>Planning des poses</h2><p id="pTit"></p></div>
-    <div class="pnav"><button class="btn sec pt" id="pPrev">‹ Semaine préc.</button><button class="btn sec pt" id="pAuj">Aujourd’hui</button><button class="btn sec pt" id="pNext">Semaine suiv. ›</button></div>
+    <div class="pnav"><button class="btn sec pt" id="pPrev">‹ Semaine préc.</button><button class="btn sec pt" id="pAuj">Aujourd’hui</button><button class="btn sec pt" id="pNext">Semaine suiv. ›</button><button class="btn pt" id="pPrint">Imprimer</button></div>
   </div>
   <div class="leg"><span><i class="i-res"></i>Réservé</span><span><i class="i-lib"></i>Libre pour tous</span><span><i class="i-zone"></i>Libre, même zone uniquement</span><span><i class="i-blo"></i>Bloqué</span></div>
   <div id="pList"></div>
@@ -257,11 +276,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
 <div class="modal" id="mLien" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mLienT">
   <h2 id="mLienT">Envoyer le lien de réservation</h2>
-  <p class="mut">Collez l’e-mail du client : il reçoit le mail avec le lien de réservation.</p>
+  <p class="mut">Collez l’e-mail du client puis cliquez sur « Envoyer » : il reçoit le lien de réservation, envoyé depuis votre adresse.</p>
   <label for="l-mail">E-mail du client</label><input id="l-mail" type="email" placeholder="client@exemple.fr">
   <label for="l-msg">Message</label><textarea id="l-msg" rows="9"></textarea>
   <div class="msg" id="lmsg"></div>
-  <div class="bts"><a class="btn" id="lOpen" href="#">Ouvrir dans ma messagerie</a><button type="button" class="btn sec" id="lCopy">Copier le message</button><button type="button" class="btn sec" data-close>Fermer</button></div>
+  <div class="bts"><button type="button" class="btn" id="lSend">Envoyer l’e-mail au client</button><button type="button" class="btn sec" id="lCopy">Copier le message</button></div>
+  <div class="bts" style="margin-top:8px"><a class="btn sec pt" id="lOpen" href="#">Ouvrir dans ma messagerie</a><button type="button" class="btn sec pt" data-close>Fermer</button></div>
 </div></div>
 
 
@@ -512,9 +532,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
         const rs = duJour.filter(r => r.creneau === c.id);
         const bloque = D.indispos.some(x => x.date === iso && x.agence === P.id && (x.creneau === 'tous' || x.creneau === c.id));
         let html = rs.map(r => '<button class="cl' + (r.statut === 'Terminée' ? ' fait' : '') + '" data-voir="' + esc(r.id) + '">' +
-          '<span class="cn"><span>' + esc(c.nom) + '</span>' + (!r.parAdmin && r.creeLe && Date.parse(r.creeLe) > recent ? '<span class="neuf">Nouveau</span>' : '') + '</span>' +
+          '<span class="cn"><span>' + esc(c.nom) + ' <span class="hr">(' + esc(c.horaire) + ')</span></span>' + (!r.parAdmin && r.creeLe && Date.parse(r.creeLe) > recent ? '<span class="neuf">Nouveau</span>' : '') + '</span>' +
           '<b>' + esc(r.nom) + '</b><span class="v">' + esc(ville(r)) + '</span>' +
           '<span class="ad">' + esc(rueDe(r)) + '</span>' +
+          (r.remarques ? '<span class="rq">' + esc(r.remarques) + '</span>' : '') +
           (r.tel ? '<a href="tel:' + esc(r.tel.replace(/[^\d+]/g, '')) + '">' + esc(r.tel) + '</a>' : '') + '</button>').join('');
         const reste = c.cap - rs.length;
         if (bloque && !rs.length) html += '<div class="cx blo"><span class="cn">' + esc(c.nom) + '</span>Bloqué</div>';
@@ -547,6 +568,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   $('pPrev').addEventListener('click', () => { semaine--; rendrePlan(); });
   $('pNext').addEventListener('click', () => { semaine++; rendrePlan(); });
   $('pAuj').addEventListener('click', () => { semaine = 0; rendrePlan(); });
+  $('pPrint').addEventListener('click', () => {
+    if (!$('t-plan').hidden) { window.print(); return; }
+    $('tabs').querySelector('[data-t=plan]').click(); setTimeout(() => window.print(), 300);
+  });
   $('pList').addEventListener('click', e => {
     if (e.target.closest('a[href^="tel:"]')) return;
     const a = e.target.closest('[data-add]');
@@ -599,8 +624,20 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       encodeURIComponent('Réservez la pose de votre borne – ' + D.params.entreprise) + '&body=' + encodeURIComponent($('l-msg').value);
   }
   function preparerLien() { if (!$('l-msg').value) $('l-msg').value = texteLien(); majMailto(); }
-  $('oLien').addEventListener('click', () => { $('lmsg').textContent = ''; preparerLien(); $('mLien').hidden = false; $('l-mail').focus(); });
+  $('oLien').addEventListener('click', () => { $('lmsg').textContent = ''; $('lSend').hidden = !D.emails; preparerLien(); $('mLien').hidden = false; $('l-mail').focus(); });
   $('l-mail').addEventListener('input', majMailto);
+  $('lSend').addEventListener('click', async () => {
+    const email = $('l-mail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('lmsg').className = 'msg err'; $('lmsg').textContent = 'Indiquez l’e-mail du client.'; $('l-mail').focus(); return; }
+    $('lSend').disabled = true; $('lSend').textContent = 'Envoi…'; $('lmsg').className = 'msg'; $('lmsg').textContent = '';
+    try {
+      const j = await api('admin/envoyer-lien', { email, message: $('l-msg').value, agence: A().id,
+        sujet: 'Réservez la pose de votre borne – ' + D.params.entreprise });
+      $('lmsg').className = j.ok ? 'msg' : 'msg err'; $('lmsg').textContent = j.message;
+      if (j.ok) $('l-mail').value = '';
+    } catch (e) { $('lmsg').className = 'msg err'; $('lmsg').textContent = 'Envoi impossible.'; }
+    finally { $('lSend').disabled = false; $('lSend').textContent = 'Envoyer l’e-mail au client'; }
+  });
   $('l-msg').addEventListener('input', majMailto);
   $('lCopy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('l-msg').value); $('lmsg').textContent = 'Message copié : collez-le dans un e-mail, un SMS ou WhatsApp.'; }

@@ -464,6 +464,20 @@ async function routeAdmin(route, req, origin) {
     await store().setJSON('indispos', liste);
     return { ok: true, indispos: liste };
   }
+  if (route === 'admin/envoyer-lien') {
+    const to = txt(body.email, 120), message = String(body.message || '').slice(0, 4000).trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, message: 'L’adresse e-mail du client ne semble pas valide.' };
+    if (!message) return { ok: false, message: 'Le message est vide.' };
+    if (!emailsActifs()) return { ok: false, message: 'Envoi d’e-mails non configuré dans Netlify.' };
+    const P = await params();
+    const A = agenceDe(P, body.agence) || P.agences[0];
+    try {
+      await envoyer(to, txt(body.sujet, 150) || 'Réservez la pose de votre borne – ' + P.entreprise, message, { replyTo: A.email || adresseAdmin() || undefined });
+      return { ok: true, message: 'E-mail envoyé à ' + to + '.' };
+    } catch (e) {
+      return { ok: false, message: 'Échec de l’envoi : ' + String(e.message || e).slice(0, 200) };
+    }
+  }
   if (route === 'admin/test-email') {
     if (!emailsActifs()) return { ok: false, message: 'Envoi d’e-mails non configuré (SMTP_USER et SMTP_PASSWORD manquants dans Netlify).' };
     try {
