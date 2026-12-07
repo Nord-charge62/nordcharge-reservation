@@ -36,3 +36,5 @@ Puis redéployez.
 ## Agenda
 Dans /admin > Lien & agenda, copiez le lien agenda et abonnez-vous-y depuis Google Agenda ou l'iPhone :
 les rendez-vous y apparaissent automatiquement (mise à jour toutes les quelques heures selon l'agenda).
+
+_Mise en ligne : 07/12/2026_
