@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NordCharge – Planning des poses</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fd,#0e1220);--card:light-dark(#fff,#171c2e);--ink:light-dark(#141a33,#eef1fb);--mut:light-dark(#5d6585,#a3abc8);--line:light-dark(#dfe4f3,#2a3150);--blue:#2340c8;--blue2:light-dark(#e8ecfb,#1f2852);--lk:light-dark(#2340c8,#9fb0ff);--coral:#ff5a36;--ok:#14855a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--blue);color:#fff;padding:18px max(4vw,14px) 0}
+.wrap{max-width:900px;margin:0 auto}
+header h1{font-size:24px}
+.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+.tabs button{flex:none;background:none;border:0;color:#fff;opacity:.75;font:600 15px Inter,sans-serif;padding:12px 14px;border-bottom:3px solid transparent;cursor:pointer;min-height:44px}
+.tabs button.on{opacity:1;border-color:#fff}
+main{padding:18px max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 5px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:1px}
+.btn{min-height:44px;padding:0 18px;border:0;border-radius:9px;background:var(--coral);color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+.btn.sec{background:var(--blue2);color:var(--lk)}
+.btn.pt{min-height:36px;padding:0 12px;font-size:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px}
+.mut{color:var(--mut);font-size:14px}
+.msg{border-radius:9px;padding:10px 12px;margin-top:12px;background:var(--blue2)}
+.msg:empty{display:none}
+.msg.err{background:light-dark(#fff1ed,#3a1a12);color:light-dark(#a3260b,#ffb4a2)}
+#login{max-width:380px;margin:12vh auto 0}
+</style>
+</head>
+<body>
+
+<section id="login" class="card" hidden>
+  <h1>NordCharge – Planning</h1>
+  <p class="mut">Entrez le mot de passe défini dans Netlify (ADMIN_PASSWORD).</p>
+  <form id="fl"><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required>
+  <button class="btn" style="width:100%;margin-top:14px">Se connecter</button></form>
+  <div class="msg err" id="lerr"></div>
+</section>
+
+<div id="app" hidden>
+<header><div class="wrap">
+  <div class="top"><h1 id="titre">Réservations</h1>
+    <div class="acts"><button class="btn pt" id="oAdd">+ Ajouter une réservation</button><button class="btn pt clair" id="oLien">Envoyer le lien</button></div></div>
+  <nav class="tabs" id="tabs">
+    <button data-t="plan" class="on">Planning</button>
+    <button data-t="rdv">Rendez-vous</button>
+    <button data-t="ind">Indisponibilités</button>
+    <button data-t="reg">Réglages</button>
+    <button data-t="part">Lien &amp; agenda</button>
+  </nav>
+</div></header>
+
+<main><div class="wrap">
+
+<style>
+.filtres{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.filtres input{flex:1 1 200px}
+.filtres select{flex:0 1 170px}
+.jour{font-family:Archivo,sans-serif;font-size:18px;margin:20px 0 8px;text-transform:none}
+.jour::first-letter{text-transform:uppercase}
+.rdv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:8px}
+.rdv.annulee{opacity:.55}.rdv.annulee b{text-decoration:line-through}
+.rdv b{font-size:17px}
+.cr{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--blue2);color:var(--lk);margin-right:6px}
+.rdv a{color:var(--lk)}
+.rdv .act{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.rdv select{width:auto;font-size:14px;padding:6px 8px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{display:block;font-family:Archivo,sans-serif;font-size:28px;line-height:1}
+.kpi span{font-size:13px;color:var(--mut)}
+.vide{text-align:center;color:var(--mut);padding:30px}
+@media(max-width:520px){.rdv{grid-template-columns:1fr}.rdv .act{flex-direction:row;align-items:center;justify-content:space-between}}
+</style>
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn.clair{background:#fff;color:var(--blue)}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.nav b{font-family:Archivo,sans-serif;font-size:18px;text-align:center}
+.pj{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.pj.auj{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue)}
+.pj h3{margin:0 0 8px;font:600 16px Inter,sans-serif}
+.pj h3::first-letter{text-transform:uppercase}
+.pcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.pc{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;min-height:64px}
+.pc .h{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-bottom:4px}
+.pc .h b{color:var(--ink)}
+.pc.plein{background:var(--blue2);border-style:solid}
+.pc.bloque{background:repeating-linear-gradient(-45deg,transparent 0 8px,var(--blue2) 8px 16px)}
+.pr{display:block;width:100%;text-align:left;background:var(--blue);color:#fff;border:0;border-radius:7px;padding:6px 8px;margin-top:4px;font:500 14px Inter,sans-serif;cursor:pointer;min-height:36px}
+.pr.fait{background:var(--ok)}
+.plus{display:block;width:100%;background:none;border:0;color:var(--lk);font:600 14px Inter,sans-serif;text-align:left;padding:6px 0;cursor:pointer;min-height:36px}
+.modal{position:fixed;inset:0;background:rgba(10,14,30,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow-y:auto;z-index:10}
+.modal[hidden]{display:none}
+.modal .card{width:100%;max-width:520px;margin:0}
+.modal h2{font-size:21px;margin-bottom:4px}
+.bts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.bts .btn{flex:1 1 180px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+</style>
+<section id="t-plan">
+  <div class="nav"><button class="btn sec pt" id="pPrev" aria-label="Semaine précédente">‹</button><b id="pTit"></b><button class="btn sec pt" id="pNext" aria-label="Semaine suivante">›</button></div>
+  <div id="pList"></div>
+</section>
+
+<section id="t-rdv" hidden>
+  <div class="kpis"><div class="kpi"><b id="k1">–</b><span>à venir</span></div><div class="kpi"><b id="k2">–</b><span>cette semaine</span></div><div class="kpi"><b id="k3">–</b><span>annulés</span></div></div>
+  <div class="filtres">
+    <input id="q" type="search" placeholder="Rechercher un nom, une ville, une référence…">
+    <select id="vue"><option value="avenir">À venir</option><option value="passes">Passés</option><option value="annules">Annulés</option><option value="tous">Tous</option></select>
+    <button class="btn sec pt" id="rafr">Actualiser</button>
+  </div>
+  <div id="liste"></div>
+</section>
+
+<section id="t-ind" hidden>
+  <div class="card">
+    <h2 style="font-size:19px">Bloquer une date</h2>
+    <p class="mut">Congés, jour férié, matinée prise… Aucun client ne pourra réserver sur ce créneau.</p>
+    <form id="fi"><div class="row">
+      <div><label for="idate">Date</label><input id="idate" type="date" required></div>
+      <div><label for="icr">Créneau</label><select id="icr"></select></div>
+      <div><label for="imot">Motif (privé)</label><input id="imot" placeholder="Congés"></div>
+    </div><button class="btn" style="margin-top:14px">Bloquer</button></form>
+  </div>
+  <div id="ilist"></div>
+</section>
+
+<style>
+.jrs{display:flex;flex-wrap:wrap;gap:6px}
+.jrs label{display:flex;align-items:center;gap:6px;margin:0;padding:8px 12px;border:1.5px solid var(--line);border-radius:9px;font-weight:500;cursor:pointer;min-height:44px}
+.jrs input{width:auto}
+.crn{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) 80px 44px;gap:8px;align-items:end;margin-bottom:8px}
+.crn label{margin-top:0}
+.x{min-height:44px;border:0;border-radius:9px;background:var(--blue2);color:var(--lk);font-size:20px;cursor:pointer}
+@media(max-width:520px){.crn{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}}
+</style>
+<section id="t-reg" hidden>
+  <form id="fr">
+  <div class="card">
+    <h2 style="font-size:19px">Entreprise</h2>
+    <div class="row">
+      <div><label for="r-ent">Nom affiché</label><input id="r-ent"></div>
+      <div><label for="r-tel">Téléphone affiché aux clients</label><input id="r-tel" type="tel"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:19px">Distances</h2>
+    <div class="row">
+      <div><label for="r-km">Km max entre 2 installations du même jour</label><input id="r-km" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
+      <div><label for="r-mode">Calcul</label><select id="r-mode"><option value="route">Km par la route</option><option value="vol">Vol d’oiseau</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="r-dep">Adresse du dépôt (optionnel)</label><input id="r-dep"></div>
+      <div><label for="r-kmd">Km max depuis le dépôt</label><input id="r-kmd" type="number" min="0" step="1" inputmode="numeric"><p class="mut">0 = pas de limite</p></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:19px">Créneaux</h2>
+    <p class="mut">« Places » = nombre d’installations possibles sur ce créneau le même jour.</p>
+    <div id="crns"></div>
+    <button type="button" class="btn sec pt" id="addc">+ Ajouter un créneau</button>
+  </div>
+  <div class="card">
+    <h2 style="font-size:19px">Calendrier</h2>
+    <label>Jours travaillés</label><div class="jrs" id="jrs"></div>
+    <div class="row">
+      <div><label for="r-del">Délai minimum (jours)</label><input id="r-del" type="number" min="0" inputmode="numeric"></div>
+      <div><label for="r-hor">Réservable jusqu’à (jours)</label><input id="r-hor" type="number" min="1" inputmode="numeric"></div>
+    </div>
+  </div>
+  <button class="btn" style="width:100%">Enregistrer les réglages</button>
+  <div class="msg" id="rmsg"></div>
+  </form>
+</section>
+
+<section id="t-part" hidden>
+  <div class="card">
+    <h2 style="font-size:19px">Lien à envoyer aux clients</h2>
+    <p><b id="lien"></b></p>
+    <button class="btn pt" data-copy="lien">Copier le lien</button>
+  </div>
+  <div class="card">
+    <h2 style="font-size:19px">Voir les rendez-vous dans votre agenda</h2>
+    <p class="mut">Google Agenda : Autres agendas &gt; « + » &gt; À partir de l’URL, puis collez ce lien. iPhone : Réglages &gt; Calendrier &gt; Comptes &gt; Ajouter un calendrier avec abonnement. Ce lien est privé : ne le partagez pas.</p>
+    <p style="overflow-wrap:anywhere;font-size:14px" id="ics"></p>
+    <button class="btn sec pt" data-copy="ics">Copier le lien agenda</button>
+  </div>
+  <div class="card" id="mailinfo"></div>
+  <button class="btn sec" id="deco">Se déconnecter</button>
+</section>
+
+</div></main>
+</div>
+
+<div class="modal" id="mAdd" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mAddT">
+  <h2 id="mAddT">Ajouter une réservation</h2>
+  <form id="fa">
+    <label for="a-nom">Nom et prénom du client *</label><input id="a-nom" required>
+    <label for="a-tel">Téléphone</label><input id="a-tel" type="tel">
+    <label for="a-mail">E-mail du client</label><input id="a-mail" type="email">
+    <label for="a-adr">Adresse exacte de la pose *</label><input id="a-adr" required>
+    <div class="row"><div><label for="a-date">Date *</label><input id="a-date" type="date" required></div>
+    <div><label for="a-cr">Créneau *</label><select id="a-cr"></select></div></div>
+    <label for="a-rem">Remarques</label><textarea id="a-rem" rows="2"></textarea>
+    <div class="msg err" id="aerr"></div>
+    <div class="bts"><button class="btn" id="aSave">Enregistrer la réservation</button><button type="button" class="btn sec" data-close>Fermer sans enregistrer</button></div>
+  </form>
+</div></div>
+
+<div class="modal" id="mLien" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="mLienT">
+  <h2 id="mLienT">Envoyer le lien de réservation</h2>
+  <p class="mut">Collez l’e-mail du client : il reçoit le mail avec le lien de réservation.</p>
+  <label for="l-mail">E-mail du client</label><input id="l-mail" type="email" placeholder="client@exemple.fr">
+  <label for="l-msg">Message</label><textarea id="l-msg" rows="9"></textarea>
+  <div class="msg" id="lmsg"></div>
+  <div class="bts"><a class="btn" id="lOpen" href="#">Ouvrir dans ma messagerie</a><button type="button" class="btn sec" id="lCopy">Copier le message</button><button type="button" class="btn sec" data-close>Fermer</button></div>
+</div></div>
+
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  let PW = '';
+  try { PW = sessionStorage.getItem('pw') || ''; } catch (e) {}
+  let D = { params: null, resas: [], indispos: [] };
+
+  const api = async (route, body) => {
+    const r = await fetch('/api/' + route, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'x-admin': PW, 'content-type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({ ok: false, message: 'Réponse invalide du serveur.' }));
+    if (r.status === 401) { deconnecter(j.message); throw new Error(j.message); }
+    return j;
+  };
+
+  const isoLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const dateLongue = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const nomCr = id => (D.params.creneaux.find(c => c.id === id) || {}).nom || id;
+
+  function deconnecter(msg) {
+    PW = ''; try { sessionStorage.removeItem('pw'); } catch (e) {}
+    $('app').hidden = true; $('login').hidden = false; $('lerr').textContent = msg || '';
+  }
+
+  async function charger() {
+    const j = await api('admin');
+    if (!j.ok) { deconnecter(j.message); return; }
+    D = j;
+    $('login').hidden = true; $('app').hidden = false;
+    $('titre').textContent = j.params.entreprise;
+    $('lien').textContent = location.origin + '/';
+    $('ics').textContent = j.ics;
+    $('mailinfo').innerHTML = j.emails
+      ? '<h2 style="font-size:19px">Emails</h2><p class="mut">Activés : vous et vos clients recevez une confirmation à chaque réservation.</p>'
+      : '<h2 style="font-size:19px">Emails</h2><p class="mut">Désactivés. Pour recevoir un email à chaque réservation et en envoyer un au client, ajoutez RESEND_API_KEY, EMAIL_FROM et EMAIL_ADMIN dans les variables d’environnement Netlify.</p>';
+    rendreRdv(); rendreInd(); rendreReg(); rendrePlan(); preparerLien();
+  }
+
+  /* ----- Rendez-vous ----- */
+  function rendreRdv() {
+    const auj = isoLocal(new Date());
+    const d = new Date(); d.setDate(d.getDate() + 7); const sem = isoLocal(d);
+    const actifs = D.resas.filter(r => r.statut !== 'Annulée');
+    $('k1').textContent = actifs.filter(r => r.date >= auj).length;
+    $('k2').textContent = actifs.filter(r => r.date >= auj && r.date <= sem).length;
+    $('k3').textContent = D.resas.filter(r => r.statut === 'Annulée' && r.date >= auj).length;
+
+    const vue = $('vue').value, q = $('q').value.trim().toLowerCase();
+    let l = D.resas.filter(r =>
+      vue === 'tous' ? true : vue === 'annules' ? r.statut === 'Annulée'
+        : vue === 'passes' ? r.date < auj && r.statut !== 'Annulée' : r.date >= auj && r.statut !== 'Annulée');
+    if (q) l = l.filter(r => [r.nom, r.tel, r.email, r.adresse, r.ref, r.remarques].join(' ').toLowerCase().includes(q));
+    if (vue === 'passes') l = l.slice().reverse();
+    if (!l.length) { $('liste').innerHTML = '<div class="vide">Aucun rendez-vous ici.</div>'; return; }
+    let jour = '';
+    $('liste').innerHTML = l.map(r => {
+      const t = r.date !== jour ? '<h2 class="jour">' + esc(dateLongue(r.date)) + '</h2>' : '';
+      jour = r.date;
+      const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.adresse);
+      return t + '<div class="rdv' + (r.statut === 'Annulée' ? ' annulee' : '') + '"><div>' +
+        '<span class="cr">' + esc(r.creneauNom || nomCr(r.creneau)) + ' · ' + esc(r.horaire || '') + '</span><span class="mut">' + esc(r.ref) + '</span>' +
+        '<b style="display:block;margin-top:4px">' + esc(r.nom) + '</b>' +
+        '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(r.adresse) + '</a><br>' +
+        '<span>' + esc(r.tel) + '</span>' + (r.email ? ' · <span>' + esc(r.email) + '</span>' : '') +
+        (r.remarques ? '<div class="mut" style="margin-top:4px">' + esc(r.remarques) + '</div>' : '') +
+        '</div><div class="act"><select data-id="' + esc(r.id) + '" aria-label="Statut">' +
+        ['Confirmée', 'Terminée', 'Annulée'].map(s => '<option' + (s === r.statut ? ' selected' : '') + '>' + s + '</option>').join('') +
+        '</select></div></div>';
+    }).join('');
+  }
+
+  $('liste').addEventListener('change', async e => {
+    const s = e.target.closest('select[data-id]'); if (!s) return;
+    if (s.value === 'Annulée' && !s.dataset.confirm) {
+      s.dataset.confirm = '1';
+      const p = document.createElement('div');
+      p.className = 'msg'; p.innerHTML = 'Annuler ce rendez-vous libère le créneau. <button class="btn pt" type="button">Confirmer</button> <button class="btn sec pt" type="button">Garder</button>';
+      s.closest('.rdv').appendChild(p);
+      const [ok, non] = p.querySelectorAll('button');
+      non.onclick = () => { delete s.dataset.confirm; p.remove(); s.value = (D.resas.find(r => r.id === s.dataset.id) || {}).statut; };
+      ok.onclick = () => { p.remove(); delete s.dataset.confirm; changerStatut(s.dataset.id, 'Annulée'); };
+      return;
+    }
+    changerStatut(s.dataset.id, s.value);
+  });
+
+  async function changerStatut(id, statut) {
+    const j = await api('admin/statut', { id, statut });
+    if (j.ok) { const r = D.resas.find(x => x.id === id); if (r) r.statut = statut; }
+    rendreRdv();
+  }
+  $('vue').addEventListener('change', rendreRdv);
+  $('q').addEventListener('input', rendreRdv);
+  $('rafr').addEventListener('click', charger);
+
+  /* ----- Indisponibilités ----- */
+  function rendreInd() {
+    $('icr').innerHTML = '<option value="tous">Journée entière</option>' +
+      D.params.creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom) + '</option>').join('');
+    const auj = isoLocal(new Date());
+    const l = D.indispos.map((x, i) => ({ ...x, i })).filter(x => x.date >= auj).sort((a, b) => a.date.localeCompare(b.date));
+    $('ilist').innerHTML = l.length ? l.map(x => '<div class="rdv"><div><b>' + esc(dateLongue(x.date)) + '</b><br><span class="cr">' +
+      esc(x.creneau === 'tous' ? 'Journée entière' : nomCr(x.creneau)) + '</span>' + (x.motif ? '<span class="mut">' + esc(x.motif) + '</span>' : '') +
+      '</div><div class="act"><button class="btn sec pt" data-del="' + x.i + '">Débloquer</button></div></div>').join('')
+      : '<div class="vide">Aucune date bloquée.</div>';
+  }
+  async function sauverInd(liste) {
+    const j = await api('admin/indispos', { indispos: liste });
+    if (j.ok) { D.indispos = j.indispos; rendreInd(); }
+  }
+  $('fi').addEventListener('submit', e => {
+    e.preventDefault();
+    sauverInd([...D.indispos, { date: $('idate').value, creneau: $('icr').value, motif: $('imot').value }]);
+    $('imot').value = '';
+  });
+  $('ilist').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    sauverInd(D.indispos.filter((_, i) => i !== +b.dataset.del));
+  });
+
+  /* ----- Réglages ----- */
+  function ligneCr(c) {
+    return '<div class="crn"><div><label>Nom</label><input data-k="nom" value="' + esc(c.nom) + '" placeholder="Matin"></div>' +
+      '<div><label>Horaire</label><input data-k="horaire" value="' + esc(c.horaire) + '" placeholder="8h00 – 12h00"></div>' +
+      '<div><label>Places</label><input data-k="cap" type="number" min="0" max="20" inputmode="numeric" value="' + esc(c.cap) + '"></div>' +
+      '<input type="hidden" data-k="id" value="' + esc(c.id || '') + '"><button type="button" class="x" aria-label="Supprimer ce créneau">×</button></div>';
+  }
+  function rendreReg() {
+    const P = D.params;
+    $('r-ent').value = P.entreprise; $('r-tel').value = P.telephone;
+    $('r-km').value = P.kmMax; $('r-mode').value = P.mode; $('r-dep').value = P.depot; $('r-kmd').value = P.kmDepot;
+    $('r-del').value = P.delai; $('r-hor').value = P.horizon;
+    $('jrs').innerHTML = JOURS.map((j, i) => '<label><input type="checkbox" value="' + (i + 1) + '"' + (P.jours.includes(i + 1) ? ' checked' : '') + '>' + j + '</label>').join('');
+    $('crns').innerHTML = P.creneaux.map(ligneCr).join('');
+  }
+  $('addc').addEventListener('click', () => $('crns').insertAdjacentHTML('beforeend', ligneCr({ nom: '', horaire: '', cap: 1 })));
+  $('crns').addEventListener('click', e => { const x = e.target.closest('.x'); if (x && $('crns').children.length > 1) x.parentElement.remove(); });
+  $('fr').addEventListener('submit', async e => {
+    e.preventDefault();
+    const creneaux = [...$('crns').children].map(l => {
+      const v = k => l.querySelector('[data-k="' + k + '"]').value;
+      const nom = v('nom').trim();
+      return { id: v('id') || nom.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), nom, horaire: v('horaire'), cap: +v('cap') };
+    }).filter(c => c.nom);
+    const params = {
+      entreprise: $('r-ent').value, telephone: $('r-tel').value, kmMax: +$('r-km').value, mode: $('r-mode').value,
+      depot: $('r-dep').value, kmDepot: +$('r-kmd').value, delai: +$('r-del').value, horizon: +$('r-hor').value,
+      jours: [...$('jrs').querySelectorAll('input:checked')].map(x => +x.value), creneaux,
+    };
+    $('rmsg').className = 'msg'; $('rmsg').textContent = 'Enregistrement…';
+    const j = await api('admin/params', { params });
+    if (j.ok) { D.params = j.params; rendreReg(); rendreInd(); $('titre').textContent = j.params.entreprise; $('rmsg').textContent = 'Réglages enregistrés.'; }
+    else { $('rmsg').className = 'msg err'; $('rmsg').textContent = j.message; }
+  });
+
+
+  /* ----- Planning ----- */
+  let semaine = 0;
+  function rendrePlan() {
+    const P = D.params, auj = isoLocal(new Date());
+    const l = new Date(); l.setHours(12); l.setDate(l.getDate() - ((l.getDay() + 6) % 7) + semaine * 7);
+    const jours = [];
+    for (let i = 0; i < 7; i++) { const d = new Date(l); d.setDate(l.getDate() + i); if (P.jours.includes(i + 1) || D.resas.some(r => r.date === isoLocal(d) && r.statut !== 'Annulée')) jours.push(d); }
+    const fin = new Date(l); fin.setDate(l.getDate() + 6);
+    const f = d => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    $('pTit').textContent = (semaine === 0 ? 'Cette semaine · ' : '') + f(l) + ' – ' + f(fin);
+    $('pList').innerHTML = jours.map(d => {
+      const iso = isoLocal(d);
+      const cells = P.creneaux.map(c => {
+        const rs = D.resas.filter(r => r.date === iso && r.creneau === c.id && r.statut !== 'Annulée');
+        const bloque = D.indispos.some(x => x.date === iso && (x.creneau === 'tous' || x.creneau === c.id));
+        return '<div class="pc' + (bloque ? ' bloque' : rs.length >= c.cap ? ' plein' : '') + '"><div class="h"><b>' + esc(c.nom) + '</b><span>' +
+          (bloque ? 'Bloqué' : rs.length + ' / ' + c.cap) + '</span></div>' +
+          rs.map(r => '<button class="pr' + (r.statut === 'Terminée' ? ' fait' : '') + '" data-voir="' + esc(r.id) + '">' + esc(r.nom) + ' · ' + esc((r.adresse.match(/\d{5}\s+(.+)$/) || [, r.adresse])[1]) + '</button>').join('') +
+          (!bloque && rs.length < c.cap && iso >= auj ? '<button class="plus" data-add="' + iso + '|' + esc(c.id) + '">+ Ajouter</button>' : '') + '</div>';
+      }).join('');
+      return '<div class="pj' + (iso === auj ? ' auj' : '') + '"><h3>' + esc(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + '</h3><div class="pcs">' + cells + '</div></div>';
+    }).join('') || '<div class="vide">Aucun jour travaillé cette semaine.</div>';
+  }
+  $('pPrev').addEventListener('click', () => { semaine--; rendrePlan(); });
+  $('pNext').addEventListener('click', () => { semaine++; rendrePlan(); });
+  $('pList').addEventListener('click', e => {
+    const a = e.target.closest('[data-add]');
+    if (a) { const [d, c] = a.dataset.add.split('|'); ouvrirAjout(d, c); return; }
+    const v = e.target.closest('[data-voir]');
+    if (v) {
+      const r = D.resas.find(x => x.id === v.dataset.voir);
+      $('q').value = r ? r.ref : ''; $('vue').value = 'tous';
+      $('tabs').querySelector('[data-t=rdv]').click(); rendreRdv();
+    }
+  });
+
+  /* ----- Ajouter une réservation ----- */
+  let forcer = false;
+  function ouvrirAjout(date, cr) {
+    $('fa').reset(); forcer = false; $('aerr').textContent = ''; $('aSave').textContent = 'Enregistrer la réservation';
+    $('a-cr').innerHTML = D.params.creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom + ' (' + c.horaire + ')') + '</option>').join('');
+    if (date) $('a-date').value = date;
+    if (cr) $('a-cr').value = cr;
+    $('mAdd').hidden = false; $('a-nom').focus();
+  }
+  $('oAdd').addEventListener('click', () => ouvrirAjout());
+  $('fa').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('aerr').textContent = ''; $('aSave').disabled = true;
+    try {
+      const form = { nom: $('a-nom').value, tel: $('a-tel').value, email: $('a-mail').value, adresse: $('a-adr').value,
+        date: $('a-date').value, creneau: $('a-cr').value, remarques: $('a-rem').value };
+      const j = await api('admin/ajouter', { form, forcer });
+      if (!j.ok) {
+        $('aerr').textContent = j.message + (j.peutForcer ? ' Cliquez à nouveau pour l’enregistrer quand même.' : '');
+        if (j.peutForcer) { forcer = true; $('aSave').textContent = 'Enregistrer quand même'; }
+        return;
+      }
+      D.resas.push(j.resa); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
+      $('mAdd').hidden = true; rendrePlan(); rendreRdv();
+    } catch (err) { $('aerr').textContent = 'Enregistrement impossible.'; }
+    finally { $('aSave').disabled = false; }
+  });
+
+  /* ----- Envoyer le lien ----- */
+  function texteLien() {
+    return 'Bonjour,\n\nPour planifier la pose de votre borne de recharge, choisissez directement votre créneau (matin ou après-midi) en ligne :\n' +
+      location.origin + '/\n\nIl vous suffit d’indiquer l’adresse de la pose, de choisir une date et de confirmer.' +
+      (D.params.telephone ? '\nUne question ? Appelez-nous au ' + D.params.telephone + '.' : '') + '\n\nÀ très bientôt,\n' + D.params.entreprise;
+  }
+  function majMailto() {
+    $('lOpen').href = 'mailto:' + encodeURIComponent($('l-mail').value.trim()) + '?subject=' +
+      encodeURIComponent('Réservez la pose de votre borne – ' + D.params.entreprise) + '&body=' + encodeURIComponent($('l-msg').value);
+  }
+  function preparerLien() { if (!$('l-msg').value) $('l-msg').value = texteLien(); majMailto(); }
+  $('oLien').addEventListener('click', () => { $('lmsg').textContent = ''; preparerLien(); $('mLien').hidden = false; $('l-mail').focus(); });
+  $('l-mail').addEventListener('input', majMailto);
+  $('l-msg').addEventListener('input', majMailto);
+  $('lCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('l-msg').value); $('lmsg').textContent = 'Message copié : collez-le dans un e-mail, un SMS ou WhatsApp.'; }
+    catch (err) { $('l-msg').select(); $('lmsg').textContent = 'Le texte est sélectionné : faites Copier.'; }
+  });
+  document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.classList.contains('modal')) e.target.closest('.modal').hidden = true; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal').forEach(m => { m.hidden = true; }); });
+
+  /* ----- Navigation, copie, connexion ----- */
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+    ['plan', 'rdv', 'ind', 'reg', 'part'].forEach(t => { $('t-' + t).hidden = t !== b.dataset.t; });
+  });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copy]'); if (!b) return;
+    try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copié'; }
+    catch (err) { b.textContent = 'Sélectionnez le texte pour le copier'; }
+  });
+  $('deco').addEventListener('click', () => deconnecter(''));
+  $('fl').addEventListener('submit', async e => {
+    e.preventDefault();
+    PW = $('pw').value;
+    try { sessionStorage.setItem('pw', PW); } catch (err) {}
+    $('lerr').textContent = '';
+    charger().catch(err => { $('lerr').textContent = err.message || 'Connexion impossible.'; });
+  });
+
+  if (PW) charger().catch(() => deconnecter('')); else deconnecter('');
+}
+</script>
+</body>
+</html>

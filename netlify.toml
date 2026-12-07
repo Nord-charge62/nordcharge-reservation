@@ -1,0 +1,12 @@
+[build]
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+# La page d'administration : https://votre-site.netlify.app/admin
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200

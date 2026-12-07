@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réserver la pose de votre borne</title>
+<meta name="description" content="Réservez en ligne le créneau de pose de votre borne de recharge NordCharge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: pratique, rassurant. IDEA: un bon d'intervention qu'on remplit en 3 étapes.
+   PICTURE: la liste des jours avec ses deux cases matin/après-midi. COLOUR: cobalt + blanc + corail.
+   TYPE: Archivo + Inter. LAYOUT: une colonne calme, 640px max. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fd,#0e1220);--card:light-dark(#fff,#171c2e);--ink:light-dark(#141a33,#eef1fb);--mut:light-dark(#5d6585,#a3abc8);--line:light-dark(#dfe4f3,#2a3150);--blue:#2340c8;--blue2:light-dark(#e8ecfb,#1f2852);--coral:#ff5a36;--ok:#14855a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--blue);color:#fff;padding:28px max(5vw,18px) 70px}
+.wrap{max-width:640px;margin:0 auto}
+.ent{font-weight:600;opacity:.85;font-size:15px}
+header h1{font-size:clamp(30px,6vw,42px);margin-top:6px}
+.steps{display:flex;gap:6px;margin-top:20px;font-size:13px}
+.steps span{flex:1;border-top:4px solid rgba(255,255,255,.3);padding-top:6px;opacity:.7}
+.steps span.on{border-color:#fff;opacity:1;font-weight:600}
+main{padding:0 max(5vw,14px) 48px;margin-top:-46px}
+.card{background:var(--card);border-radius:16px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgba(20,26,51,.12);border:1px solid var(--line)}
+h2{font-size:22px;margin-bottom:6px}
+.sub{color:var(--mut);margin:0 0 16px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:1px;border-color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:10px;background:var(--coral);color:#fff;font:600 16px Inter,sans-serif;cursor:pointer;margin-top:18px;width:100%}
+.btn[disabled]{opacity:.55;cursor:wait}
+.lien{background:none;border:0;color:var(--blue);font:600 14px Inter,sans-serif;cursor:pointer;padding:8px 0;min-height:44px}
+:root[data-theme=dark] .lien,.lien{color:light-dark(var(--blue),#9fb0ff)}
+.err{background:light-dark(#fff1ed,#3a1a12);color:light-dark(#a3260b,#ffb4a2);border-radius:10px;padding:12px 14px;margin-top:14px}
+.err:empty{display:none}
+.adr{display:flex;gap:10px;align-items:flex-start;background:var(--blue2);border-radius:10px;padding:12px 14px;margin-bottom:6px}
+.adr b{display:block}.adr small{color:var(--mut)}
+.warn{font-size:14px;color:light-dark(#8a5a00,#ffcf70);margin:4px 0 0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="ent" id="ent">&nbsp;</div>
+  <h1>Réservez la pose de votre borne</h1>
+  <div class="steps" aria-hidden="true"><span id="s1" class="on">1. Adresse</span><span id="s2">2. Créneau</span><span id="s3">3. Coordonnées</span></div>
+</div></header>
+
+<main><div class="wrap">
+
+<style>
+.legend{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-bottom:10px;flex-wrap:wrap}
+.wk{font-size:13px;font-weight:600;color:var(--mut);margin:18px 0 6px}
+.day{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.dl b{display:block;font-family:Archivo,sans-serif;font-size:18px;text-transform:capitalize}
+.dl small{color:var(--mut)}
+.slot{min-height:56px;border-radius:10px;border:1.5px solid var(--blue);background:var(--card);color:var(--blue);font:600 15px Inter,sans-serif;cursor:pointer;padding:6px 8px;line-height:1.2}
+.slot small{display:block;font-weight:400;font-size:13px;white-space:nowrap}
+.slot:hover{background:var(--blue2)}
+.slot[disabled]{border-color:var(--line);color:var(--mut);background:transparent;cursor:default;text-decoration:line-through}
+.slot.sel{background:var(--coral);border-color:var(--coral);color:#fff}
+:root .slot{color:light-dark(var(--blue),#9fb0ff);border-color:light-dark(var(--blue),#5d74e8)}
+.vide{text-align:center;padding:28px 10px;color:var(--mut)}
+.skel{height:56px;border-radius:10px;background:var(--blue2);margin:10px 0;animation:p 1.2s infinite alternate}
+@keyframes p{to{opacity:.4}}
+@media(max-width:480px){.day{grid-template-columns:1fr}}
+</style>
+
+<!-- Étape 1 -->
+<section class="card" id="e1">
+  <h2>Où installer votre borne ?</h2>
+  <p class="sub">Nous vous proposons les créneaux compatibles avec nos tournées dans votre secteur.</p>
+  <form id="f1">
+    <label for="adresse">Adresse complète</label>
+    <input id="adresse" autocomplete="street-address" placeholder="12 rue des Lilas, 69003 Lyon" required>
+    <button class="btn" id="b1">Voir les créneaux disponibles</button>
+  </form>
+  <div class="err" id="err1"></div>
+</section>
+
+<!-- Étape 2 -->
+<section class="card" id="e2" hidden>
+  <div class="adr"><div><small>Adresse de la pose</small><b id="adrTxt"></b><p class="warn" id="adrWarn" hidden>Adresse approximative : vérifiez le numéro de rue.</p></div></div>
+  <button class="lien" id="chg">Modifier l'adresse</button>
+  <h2 style="margin-top:8px">Choisissez un créneau</h2>
+  <div class="legend" id="legend"></div>
+  <div id="liste"></div>
+</section>
+
+<!-- Étape 3 -->
+<section class="card" id="e3" hidden>
+  <div class="adr"><div><small>Votre rendez-vous</small><b id="recap"></b><small id="recapAdr"></small></div></div>
+  <button class="lien" id="chg2">Changer de créneau</button>
+  <form id="f3">
+    <label for="nom">Nom et prénom *</label>
+    <input id="nom" autocomplete="name" required>
+    <label for="tel">Téléphone *</label>
+    <input id="tel" type="tel" autocomplete="tel" required>
+    <label for="email">Email (pour recevoir la confirmation)</label>
+    <input id="email" type="email" autocomplete="email">
+    <label for="rem">Informations utiles</label>
+    <textarea id="rem" rows="3" placeholder="Garage, distance au tableau électrique, code portail…"></textarea>
+    <button class="btn" id="b3">Confirmer le rendez-vous</button>
+  </form>
+  <div class="err" id="err3"></div>
+</section>
+
+<!-- Confirmation -->
+<style>
+.ok{text-align:center}
+.tick{width:72px;height:72px;margin:6px auto 14px;border-radius:50%;background:var(--ok);display:grid;place-items:center}
+.big{font-family:Archivo,sans-serif;font-size:24px;margin:10px 0 4px}.big::first-letter{text-transform:uppercase}
+.ref{display:inline-block;margin-top:14px;padding:6px 14px;border-radius:99px;background:var(--blue2);font-weight:600;letter-spacing:.02em}
+</style>
+<section class="card ok" id="e4" hidden>
+  <div class="tick"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h2>Rendez-vous confirmé</h2>
+  <p class="big" id="okDate"></p>
+  <p class="sub" id="okAdr"></p>
+  <span class="ref" id="okRef"></span>
+  <p class="sub" id="okMail" style="margin-top:14px"></p>
+</section>
+
+<p class="sub" id="demo" hidden style="text-align:center;font-size:13px;margin-top:14px">Aperçu avec des données d'exemple</p>
+</div></main>
+
+<script>
+{
+  let CFG = { entreprise: '', telephone: '', creneaux: [] };
+  const DEMO = location.protocol === 'file:' || /[?&]demo\b/.test(location.search);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const etat = { adresse: '', jours: [], creneaux: [], date: '', creneau: '' };
+
+  // Données d'exemple pour l'aperçu (fichier ouvert en local ou ?demo dans l'adresse)
+  const CR = [{ id: 'matin', nom: 'Matin', horaire: '8h00 – 12h00' }, { id: 'aprem', nom: 'Après-midi', horaire: '13h30 – 17h30' }];
+  const MOCK = {
+    config: () => ({ ok: true, entreprise: 'NordCharge', telephone: '04 00 00 00 00', creneaux: CR }),
+    chercher: b => {
+      const jours = [], d = new Date(); d.setDate(d.getDate() + 2);
+      for (let i = 0; jours.length < 14; i++, d.setDate(d.getDate() + 1)) {
+        if (d.getDay() === 0 || d.getDay() === 6) continue;
+        const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        jours.push({ date: iso, dispo: { matin: i % 3 !== 1, aprem: i % 4 !== 2 } });
+      }
+      return { ok: true, adresse: b.adresse, precise: true, creneaux: CR, jours };
+    },
+    reserver: b => { const c = CR.find(x => x.id === b.form.creneau); return { ok: true, ref: 'R261214-3FA9C1', date: b.form.date, creneau: c.nom, horaire: c.horaire, adresse: b.form.adresse, email: !!b.form.email }; },
+  };
+  const appel = (route, body) => {
+    if (DEMO) return new Promise(ok => setTimeout(() => ok(MOCK[route](body)), 450));
+    return fetch('/api/' + route, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
+      .then(r => r.json());
+  };
+
+  const dateLongue = iso => new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const lundi = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+
+  function etape(n) {
+    [1, 2, 3, 4].forEach(i => { $('e' + i).hidden = i !== n; });
+    [1, 2, 3].forEach(i => $('s' + i).classList.toggle('on', i <= n));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function legende() {
+    $('legend').innerHTML = CFG.creneaux.map(c => '<span>' + esc(c.nom) + ' : ' + esc(c.horaire) + '</span>').join('');
+  }
+
+  function rendreListe() {
+    const L = $('liste');
+    if (!etat.jours.length) {
+      L.innerHTML = '<div class="vide">Aucun créneau disponible dans votre secteur pour le moment.' +
+        (CFG.telephone ? '<br>Appelez-nous au <b>' + esc(CFG.telephone) + '</b>, nous trouverons une solution.' : '') + '</div>';
+      return;
+    }
+    let semaine = '';
+    L.innerHTML = etat.jours.map(j => {
+      const lu = lundi(j.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+      const tete = lu !== semaine ? '<div class="wk">Semaine du ' + esc(lu) + '</div>' : '';
+      semaine = lu;
+      const d = new Date(j.date + 'T12:00:00');
+      const boutons = etat.creneaux.map(c => {
+        const dispo = !!(j.dispo && j.dispo[c.id]);
+        return '<button class="slot' + (etat.date === j.date && etat.creneau === c.id ? ' sel' : '') +
+          '" data-d="' + esc(j.date) + '" data-c="' + esc(c.id) + '"' + (dispo ? '' : ' disabled aria-label="' + esc(c.nom) + ' complet"') + '>' +
+          esc(c.nom) + '<small>' + (dispo ? esc(c.horaire) : 'Complet') + '</small></button>';
+      }).join('');
+      return tete + '<div class="day"><div class="dl"><b>' + esc(d.toLocaleDateString('fr-FR', { weekday: 'long' })) + ' ' + d.getDate() +
+        '</b><small>' + esc(d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })) + '</small></div><div class="slots">' + boutons + '</div></div>';
+    }).join('');
+  }
+
+  async function chercher(adresse) {
+    const r = await appel('chercher', { adresse });
+    if (r.ok) { etat.adresse = r.adresse; etat.jours = r.jours; etat.creneaux = r.creneaux; CFG.creneaux = r.creneaux; legende(); }
+    return r;
+  }
+
+  $('f1').addEventListener('submit', async e => {
+    e.preventDefault();
+    const a = $('adresse').value.trim();
+    $('err1').textContent = '';
+    if (a.length < 6) { $('err1').textContent = 'Merci d’indiquer une adresse complète.'; return; }
+    $('b1').disabled = true; $('b1').textContent = 'Recherche des créneaux…';
+    try {
+      const r = await chercher(a);
+      if (!r.ok) { $('err1').textContent = r.message; return; }
+      etat.date = etat.creneau = '';
+      $('adrTxt').textContent = r.adresse;
+      $('adrWarn').hidden = !!r.precise;
+      rendreListe(); etape(2);
+    } catch (err) {
+      $('err1').textContent = 'Un problème est survenu. Réessayez dans un instant.';
+    } finally { $('b1').disabled = false; $('b1').textContent = 'Voir les créneaux disponibles'; }
+  });
+
+  $('chg').addEventListener('click', () => { etape(1); $('adresse').focus(); });
+  $('chg2').addEventListener('click', () => etape(2));
+  $('liste').addEventListener('click', e => {
+    const b = e.target.closest('.slot');
+    if (!b || b.disabled) return;
+    etat.date = b.dataset.d; etat.creneau = b.dataset.c;
+    const c = etat.creneaux.find(x => x.id === etat.creneau) || { nom: '', horaire: '' };
+    $('recap').textContent = dateLongue(etat.date) + ' – ' + c.nom.toLowerCase() + ' (' + c.horaire + ')';
+    $('recapAdr').textContent = etat.adresse;
+    $('err3').textContent = '';
+    etape(3); $('nom').focus({ preventScroll: true });
+  });
+
+  $('f3').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('err3').textContent = '';
+    const form = { nom: $('nom').value.trim(), tel: $('tel').value.trim(), email: $('email').value.trim(),
+      remarques: $('rem').value.trim(), adresse: etat.adresse, date: etat.date, creneau: etat.creneau };
+    if (!form.nom || !form.tel) { $('err3').textContent = 'Merci d’indiquer votre nom et votre téléphone.'; return; }
+    $('b3').disabled = true; $('b3').textContent = 'Enregistrement…';
+    try {
+      const r = await appel('reserver', { form });
+      if (!r.ok) {
+        $('err3').textContent = r.message;
+        if (r.reprendre) { await chercher(etat.adresse).catch(() => {}); rendreListe(); }
+        return;
+      }
+      $('okDate').textContent = dateLongue(r.date) + ', ' + r.creneau.toLowerCase();
+      $('okAdr').textContent = r.horaire + ' · ' + r.adresse;
+      $('okRef').textContent = 'Référence ' + r.ref;
+      $('okMail').textContent = r.email ? 'Une confirmation vous a été envoyée par email.' : 'Notez votre référence, elle vous sera demandée en cas de modification.';
+      etape(4); [1, 2, 3].forEach(i => $('s' + i).classList.add('on'));
+    } catch (err) {
+      $('err3').textContent = 'Un problème est survenu. Réessayez dans un instant.';
+    } finally { $('b3').disabled = false; $('b3').textContent = 'Confirmer le rendez-vous'; }
+  });
+
+  $('demo').hidden = !DEMO;
+  appel('config').then(r => {
+    if (!r || !r.ok) return;
+    CFG = r;
+    $('ent').textContent = r.entreprise;
+    document.title = 'Réserver la pose de votre borne – ' + r.entreprise;
+    legende();
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
