@@ -437,6 +437,24 @@ async function nettoyerParams(p, ancien) {
   return { entreprise: txt(p.entreprise, 80) || DEFAUT.entreprise, agences: agences.length ? agences : ancien.agences, regle50: true, places0712: true, km0712: true, fix0712b: true };
 }
 
+/** Contrôles avant un ajout ou une modification par l'admin (null = tout est bon). */
+async function verifierAdmin(P, A, point, resas, date, creneau, sauf, controlerAgence) {
+  if (controlerAgence && point) {
+    const bonne = choisirAgence(point, P, A.id);
+    if (bonne && bonne.id !== A.id) {
+      return { ok: false, peutForcer: true, bonneAgence: { id: bonne.id, nom: bonne.nom },
+        message: 'Cette adresse est plus proche de l’agence ' + bonne.nom + ' que de l’agence ' + A.nom + '.' };
+    }
+  }
+  const { data: indispos } = await lire('indispos', []);
+  const duJour = point ? await avecDistances(point, actives(P, resas, A, r => r.date === date && r.id !== sauf), A)
+    : actives(P, resas, A, r => r.date === date && r.id !== sauf).map(r => ({ ...r, km: 0 }));
+  if (!etatJour(A, date, duJour, indispos)[creneau.id]) {
+    return { ok: false, peutForcer: true, message: 'Ce créneau est complet, bloqué, ou trop loin des autres poses de ce jour à l’agence ' + A.nom + ' (règle des ' + A.kmMax + ' km).' };
+  }
+  return null;
+}
+
 async function routeAdmin(route, req, origin) {
   if (route === 'admin' && req.method === 'GET') {
     const [P, { data: resas }, { data: indispos }] = await Promise.all([params(), lire('resas', []), lire('indispos', [])]);
@@ -513,6 +531,50 @@ async function routeAdmin(route, req, origin) {
     }
     return { ok: true, km: out };
   }
+  if (route === 'admin/modifier') {
+    const f = body.form || {};
+    const P = await params();
+    const A = agenceDe(P, f.agence);
+    const creneau = A && A.creneaux.find(c => c.id === f.creneau);
+    const date = String(f.date || ''), nom = txt(f.nom, 120), adresseSaisie = txt(f.adresse, 300);
+    if (!A || !nom || !adresseSaisie || !creneau || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return { ok: false, message: 'Remplissez au moins le nom, l’adresse, la date et le créneau.' };
+    }
+    for (let essai = 0; essai < 4; essai++) {
+      const { data: resas, etag } = await lire('resas', []);
+      const r = resas.find(x => x.id === body.id);
+      if (!r) return { ok: false, message: 'Rendez-vous introuvable.' };
+      let point = r.lat != null && adresseSaisie === r.adresse ? { adresse: r.adresse, lat: r.lat, lng: r.lng } : null;
+      if (!point) point = await geocoder(adresseSaisie).catch(() => null);
+      if (!body.forcer) {
+        const v = await verifierAdmin(P, A, point, resas, date, creneau, r.id, !body.agenceOk);
+        if (v) return v;
+      }
+      const avant = { date: r.date, creneau: r.creneau };
+      Object.assign(r, {
+        agence: A.id, date, creneau: creneau.id, creneauNom: creneau.nom, horaire: creneau.horaire,
+        nom, tel: txt(f.tel, 40), email: txt(f.email, 120), remarques: txt(f.remarques, 600),
+        adresse: point ? point.adresse : adresseSaisie, lat: point ? point.lat : null, lng: point ? point.lng : null,
+        modifieLe: new Date().toISOString(),
+      });
+      if (await ecrireSi('resas', resas, etag)) {
+        let info = '';
+        if (body.prevenir && r.email && (avant.date !== r.date || avant.creneau !== r.creneau)) {
+          const jour = r.date.split('-').reverse().join('/');
+          try {
+            await envoyer(r.email, 'Modification de votre rendez-vous – ' + P.entreprise,
+              'Bonjour ' + r.nom + ',\n\nVotre rendez-vous pour la pose de votre borne a été déplacé :\n\n' +
+              jour + ', ' + r.creneauNom.toLowerCase() + ' (' + r.horaire + ')\n' + r.adresse + '\n\nRéférence : ' + r.ref + '\n\n' +
+              (A.telephone ? 'Une question ? Appelez-nous au ' + A.telephone + ' ou répondez à cet e-mail.\n\n' : 'Une question ? Répondez simplement à cet e-mail.\n\n') +
+              'À bientôt,\n' + P.entreprise + ' ' + A.nom, { replyTo: A.email || adresseAdmin() || undefined });
+            info = ' Le client a été prévenu par e-mail.';
+          } catch (e) { info = ' (E-mail au client non envoyé : ' + String(e.message || e).slice(0, 120) + ')'; }
+        }
+        return { ok: true, resa: r, message: 'Rendez-vous modifié.' + info };
+      }
+    }
+    return { ok: false, message: 'Réessayez dans un instant.' };
+  }
   if (route === 'admin/ajouter') {
     const f = body.form || {};
     const nom = txt(f.nom, 120), tel = txt(f.tel, 40), email = txt(f.email, 120);
@@ -527,15 +589,8 @@ async function routeAdmin(route, req, origin) {
     for (let essai = 0; essai < 4; essai++) {
       const { data: resas, etag } = await lire('resas', []);
       if (!body.forcer) {
-        const { data: indispos } = await lire('indispos', []);
-        const duJour = point ? await avecDistances(point, actives(P, resas, A, r => r.date === date), A) : [];
-        if (!etatJour(A, date, duJour, indispos)[creneau.id]) {
-          return { ok: false, peutForcer: true, message: 'Ce créneau est complet, bloqué, ou trop loin des autres poses de ce jour (règle des ' + A.kmMax + ' km).' };
-        }
-        const bonne = point ? choisirAgence(point, P, A.id) : A;
-        if (bonne && bonne.id !== A.id) {
-          return { ok: false, peutForcer: true, message: 'Cette adresse est dans le secteur de l’agence ' + bonne.nom + ', pas ' + A.nom + '.' };
-        }
+        const v = await verifierAdmin(P, A, point, resas, date, creneau, null, !body.agenceOk);
+        if (v) return v;
       }
       const r = nouvelleResa({ agence: A.id, date, creneau, nom, tel, email, remarques, point, adresse: adresseSaisie, parAdmin: true });
       resas.push(r);

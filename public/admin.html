@@ -205,7 +205,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       <div><label for="r-tel">Téléphone de l’agence</label><input id="r-tel" type="tel"></div>
     </div>
     <div class="row">
-      <div><label for="r-adr">Adresse de l’agence</label><input id="r-adr" placeholder="Rue, code postal, ville"></div>
+      <div><label for="r-adr">Adresse de l’agence</label><input id="r-adr" placeholder="Rue, code postal, ville"><p class="mut" id="r-loc"></p></div>
       <div><label for="r-ray">Distance max client ↔ agence (km)</label><input id="r-ray" type="number" min="0" step="1" inputmode="numeric"><p class="mut">Laissez 0 : chaque client est rattaché à l’agence la plus proche. Mettez un nombre seulement pour refuser les clients trop loin.</p></div>
     </div>
     <label for="r-mail">E-mail de l’agence (notifications)</label><input id="r-mail" type="email">
@@ -271,7 +271,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     <div class="row"><div><label for="a-date">Date *</label><input id="a-date" type="date" required></div>
     <div><label for="a-cr">Créneau *</label><select id="a-cr"></select></div></div>
     <label for="a-rem">Remarques</label><textarea id="a-rem" rows="2"></textarea>
+    <div id="a-agw"><label for="a-ag">Agence</label><select id="a-ag"></select></div>
+    <label id="a-prevw" style="display:flex;gap:8px;align-items:center;font-weight:500" hidden><input type="checkbox" id="a-prev" style="width:auto" checked> Prévenir le client par e-mail si la date ou le créneau change</label>
     <div class="msg err" id="aerr"></div>
+    <div class="bts" id="aAg" hidden><button type="button" class="btn" id="aAgOui"></button><button type="button" class="btn sec" id="aAgNon"></button></div>
     <div class="bts"><button class="btn" id="aSave">Enregistrer la réservation</button><button type="button" class="btn sec" data-close>Fermer sans enregistrer</button></div>
   </form>
 </div></div>
@@ -287,7 +290,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   <div class="fi"><span>Statut</span><select id="fStat"><option>Confirmée</option><option>Terminée</option><option>Annulée</option></select></div>
   <div class="msg" id="fMsg"></div>
   <div class="bts"><a class="btn" id="fAppel" href="#">Appeler</a><a class="btn sec" id="fIti" href="#" target="_blank" rel="noopener">Itinéraire</a></div>
-  <div class="bts" style="margin-top:8px"><button type="button" class="btn sec" data-close>Fermer</button></div>
+  <div class="bts" style="margin-top:8px"><button type="button" class="btn sec" id="fModif">Modifier</button><button type="button" class="btn sec" data-close>Fermer</button></div>
 </div></div>
 <style>.fi{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:center}.fi span{color:var(--mut);font-size:14px}.fi b{font-weight:500;overflow-wrap:anywhere}.fi a{color:var(--lk)}.fi select{width:auto}</style>
 
@@ -466,7 +469,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   }
   function rendreReg() {
     const P = A();
-    $('agNom').textContent = P.nom; $('r-ent').value = D.params.entreprise;
+    $('agNom').textContent = P.nom;
+    $('r-loc').textContent = !P.adresse ? '⚠ Adresse à renseigner : sans elle, les clients ne peuvent pas être rattachés à cette agence.'
+      : P.lat != null ? '✓ Adresse localisée sur la carte.' : '⚠ Adresse introuvable : vérifiez-la (rue, code postal, ville).'; $('r-ent').value = D.params.entreprise;
     $('r-nom').value = P.nom; $('r-tel').value = P.telephone; $('r-adr').value = P.adresse; $('r-ray').value = P.rayon; $('r-mail').value = P.email || '';
     $('r-km').value = P.kmMax; $('r-mode').value = P.mode;
     $('agDel').hidden = D.params.agences.length < 2;
@@ -602,7 +607,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     const r = D.resas.find(x => x.id === id); if (!r) return;
     ficheId = id;
     const telN = (r.tel || '').replace(/[^\d+]/g, '');
-    $('fQuand').textContent = dateLongue(r.date) + ' · ' + (r.creneauNom || nomCr(r.creneau)) + ' (' + (r.horaire || '') + ') · agence ' + A().nom;
+    $('fQuand').textContent = dateLongue(r.date) + ' · ' + (r.creneauNom || nomCr(r.creneau)) + ' (' + (r.horaire || '') + ') · agence ' + ((D.params.agences.find(a => a.id === r.agence) || A()).nom);
     $('fNom').textContent = r.nom;
     $('fAdr').textContent = r.adresse || '—';
     $('fTel').innerHTML = r.tel ? '<a href="tel:' + esc(telN) + '">' + esc(r.tel) + '</a>' : '—';
@@ -614,6 +619,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     $('fIti').href = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(r.adresse || '');
     $('mFiche').hidden = false;
   }
+  $('fModif').addEventListener('click', () => {
+    const r = D.resas.find(x => x.id === ficheId); if (!r) return;
+    $('mFiche').hidden = true; ouvrirAjout(null, null, r);
+  });
   $('fStat').addEventListener('change', async () => {
     const r = D.resas.find(x => x.id === ficheId); if (!r) return;
     if ($('fStat').value === 'Annulée' && !$('fStat').dataset.confirm) {
@@ -627,29 +636,62 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   /* ----- Ajouter une réservation ----- */
   let forcer = false;
-  function ouvrirAjout(date, cr) {
-    $('fa').reset(); forcer = false; $('aerr').textContent = ''; $('aSave').textContent = 'Enregistrer la réservation';
-    $('mAddT').textContent = 'Ajouter une réservation – agence ' + A().nom;
-    $('a-cr').innerHTML = A().creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom + ' (' + c.horaire + ')') + '</option>').join('');
-    if (date) $('a-date').value = date;
-    if (cr) $('a-cr').value = cr;
+  let editId = '', agenceOk = false;
+  const agForm = () => D.params.agences.find(a => a.id === $('a-ag').value) || A();
+  function remplirCreneaux(val) {
+    $('a-cr').innerHTML = agForm().creneaux.map(c => '<option value="' + esc(c.id) + '">' + esc(c.nom + ' (' + c.horaire + ')') + '</option>').join('');
+    if (val && agForm().creneaux.some(c => c.id === val)) $('a-cr').value = val;
+  }
+  function resetForcer() {
+    forcer = false; agenceOk = false; $('aerr').textContent = ''; $('aAg').hidden = true;
+    $('aSave').textContent = editId ? 'Enregistrer les modifications' : 'Enregistrer la réservation';
+  }
+  function ouvrirAjout(date, cr, r) {
+    $('fa').reset(); editId = r ? r.id : '';
+    $('a-ag').innerHTML = D.params.agences.map(a => '<option value="' + esc(a.id) + '">' + esc(a.nom) + '</option>').join('');
+    $('a-ag').value = r ? r.agence : A().id;
+    $('a-agw').hidden = D.params.agences.length < 2;
+    remplirCreneaux(r ? r.creneau : cr);
+    $('mAddT').textContent = r ? 'Modifier le rendez-vous' : 'Ajouter une réservation';
+    if (r) {
+      $('a-nom').value = r.nom || ''; $('a-tel').value = r.tel || ''; $('a-mail').value = r.email || '';
+      $('a-adr').value = r.adresse || ''; $('a-date').value = r.date; $('a-rem').value = r.remarques || '';
+    } else if (date) $('a-date').value = date;
+    $('a-prevw').hidden = !r || !D.emails;
+    resetForcer();
     $('mAdd').hidden = false; $('a-nom').focus();
   }
+  $('a-ag').addEventListener('change', () => { remplirCreneaux($('a-cr').value); resetForcer(); });
+  ['a-adr', 'a-date', 'a-cr'].forEach(id => $(id).addEventListener('change', resetForcer));
+  $('aAgOui').addEventListener('click', () => { $('a-ag').value = $('aAgOui').dataset.ag; remplirCreneaux($('a-cr').value); resetForcer(); $('fa').requestSubmit(); });
+  $('aAgNon').addEventListener('click', () => { agenceOk = true; $('aAg').hidden = true; $('aerr').textContent = ''; $('fa').requestSubmit(); });
   $('oAdd').addEventListener('click', () => ouvrirAjout());
   $('fa').addEventListener('submit', async e => {
     e.preventDefault();
     $('aerr').textContent = ''; $('aSave').disabled = true;
     try {
       const form = { nom: $('a-nom').value, tel: $('a-tel').value, email: $('a-mail').value, adresse: $('a-adr').value,
-        date: $('a-date').value, creneau: $('a-cr').value, remarques: $('a-rem').value, agence: A().id };
-      const j = await api('admin/ajouter', { form, forcer });
+        date: $('a-date').value, creneau: $('a-cr').value, remarques: $('a-rem').value, agence: agForm().id };
+      const j = editId
+        ? await api('admin/modifier', { id: editId, form, forcer, agenceOk, prevenir: $('a-prev').checked })
+        : await api('admin/ajouter', { form, forcer, agenceOk });
       if (!j.ok) {
-        $('aerr').textContent = j.message + (j.peutForcer ? ' Cliquez à nouveau pour l’enregistrer quand même.' : '');
-        if (j.peutForcer) { forcer = true; $('aSave').textContent = 'Enregistrer quand même'; }
+        $('aerr').textContent = j.message;
+        if (j.bonneAgence) {
+          $('aAgOui').textContent = 'Mettre à l’agence ' + j.bonneAgence.nom; $('aAgOui').dataset.ag = j.bonneAgence.id;
+          $('aAgNon').textContent = 'Garder l’agence ' + agForm().nom; $('aAg').hidden = false;
+        } else if (j.peutForcer) {
+          $('aerr').textContent += ' Cliquez à nouveau pour l’enregistrer quand même.';
+          forcer = true; $('aSave').textContent = 'Enregistrer quand même';
+        }
         return;
       }
-      j.resa.agence = j.resa.agence || A().id; D.resas.push(j.resa); viderKm(); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
-      $('mAdd').hidden = true; rendrePlan(); rendreRdv();
+      if (editId) D.resas = D.resas.filter(x => x.id !== editId);
+      D.resas.push(j.resa); viderKm(); D.resas.sort((a, b) => (a.date + a.creneau).localeCompare(b.date + b.creneau));
+      $('mAdd').hidden = true;
+      if (j.resa.agence !== A().id) { AG = j.resa.agence; try { localStorage.setItem('agence', AG); } catch (e) {} rendreAgSel(); toutRendre(); }
+      else { rendrePlan(); rendreRdv(); }
+      if (editId && j.message) { ouvrirFiche(j.resa.id); $('fMsg').className = 'msg'; $('fMsg').textContent = j.message; }
     } catch (err) { $('aerr').textContent = 'Enregistrement impossible.'; }
     finally { $('aSave').disabled = false; }
   });
