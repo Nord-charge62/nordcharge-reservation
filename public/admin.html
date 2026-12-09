@@ -71,6 +71,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .jour{font-family:Archivo,sans-serif;font-size:18px;margin:20px 0 8px;text-transform:none}
 .jour::first-letter{text-transform:uppercase}
 .rdv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:8px}
+.rdv.terminee{background:light-dark(#e4e8f2,#232a3a);border-left:5px solid #5b6b8c}
 .rdv.annulee{opacity:.55}.rdv.annulee b{text-decoration:line-through}
 .rdv b{font-size:17px}
 .cr{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--blue2);color:var(--lk);margin-right:6px}
@@ -118,7 +119,10 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
 .cl .rq{display:block;font-size:13px;margin-top:4px;font-style:italic}
 .cl .hr{display:none}
 .cl a{color:var(--lk);font-weight:600;font-size:14px;text-decoration:none;display:inline-block;margin-top:4px;white-space:nowrap}
-.cl.fait{background:light-dark(#e3f3ea,#183a27)}.cl.fait b::after{content:" · terminée";font-weight:400;font-size:13px;color:var(--mut)}
+.cl.fait{background:light-dark(#e4e8f2,#232a3a);border-left:5px solid #5b6b8c}
+.cl.fait b,.cl.fait .ad{color:light-dark(#4a5570,#b8c2d9)!important}
+.fini{background:#5b6b8c;color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.i-fin{background:light-dark(#e4e8f2,#232a3a);border-left:4px solid #5b6b8c}
 .neuf{background:var(--ok);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
 .lib{border:1.5px dashed var(--line);background:var(--card);width:100%;text-align:left;font:inherit;cursor:pointer;color:var(--mut);padding:6px 10px}
 .lib.zone{background:var(--zone);border-color:var(--zoneb);color:light-dark(#8a6100,#ffd88a)}
@@ -142,7 +146,7 @@ input:focus,select:focus,button:focus-visible{outline:3px solid color-mix(in srg
   .cl b{font-size:12.5px}.cl .v{font-size:12px;font-weight:600}.cl .ad,.cl .rq{font-size:11px;color:#000}
   .cl .hr{display:inline}.cl a{color:#000;font-size:12px}.cl .cn,.cx .cn{color:#000;font-size:10.5px}
   .blo{background:#fff!important;border:1px dashed #999;min-height:0;padding:4px;color:#000}
-  .cl.fait b::after{content:""}
+  .cl.fait{border-left:4px solid #555!important}.fini{background:none;color:#000;border:1px solid #000}
 }
 @media(max-width:1100px){.sem{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
 @media(max-width:560px){.sem{grid-template-columns:1fr}}
@@ -159,7 +163,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     <div><h2>Planning des poses</h2><p id="pTit"></p></div>
     <div class="pnav"><button class="btn sec pt" id="pPrev">‹ Semaine préc.</button><button class="btn sec pt" id="pAuj">Aujourd’hui</button><button class="btn sec pt" id="pNext">Semaine suiv. ›</button><button class="btn pt" id="pPrint">Imprimer</button></div>
   </div>
-  <div class="leg"><span><i class="i-res"></i>Réservé</span><span><i class="i-lib"></i>Libre pour tous</span><span><i class="i-zone"></i>Libre, même zone uniquement</span><span><i class="i-blo"></i>Bloqué</span></div>
+  <div class="leg"><span><i class="i-res"></i>Réservé</span><span><i class="i-fin"></i>Terminé</span><span><i class="i-lib"></i>Libre pour tous</span><span><i class="i-zone"></i>Libre, même zone uniquement</span><span><i class="i-blo"></i>Bloqué</span></div>
   <div id="pList"></div>
 </section>
 
@@ -399,7 +403,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       const t = r.date !== jour ? '<h2 class="jour">' + esc(dateLongue(r.date)) + '</h2>' : '';
       jour = r.date;
       const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.adresse);
-      return t + '<div class="rdv' + (r.statut === 'Annulée' ? ' annulee' : '') + '"><div>' +
+      return t + '<div class="rdv' + (r.statut === 'Annulée' ? ' annulee' : r.statut === 'Terminée' ? ' terminee' : '') + '"><div>' +
         '<span class="cr">' + esc(r.creneauNom || nomCr(r.creneau)) + ' · ' + esc(r.horaire || '') + '</span><span class="mut">' + esc(r.ref) + '</span>' +
         '<b style="display:block;margin-top:4px">' + esc(r.nom) + '</b>' +
         '<a href="' + maps + '" target="_blank" rel="noopener">' + esc(r.adresse) + '</a><br>' +
@@ -554,7 +558,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
         const rs = duJour.filter(r => r.creneau === c.id);
         const bloque = D.indispos.some(x => x.date === iso && x.agence === P.id && (x.creneau === 'tous' || x.creneau === c.id));
         let html = rs.map(r => '<button class="cl' + (r.statut === 'Terminée' ? ' fait' : '') + '" data-voir="' + esc(r.id) + '">' +
-          '<span class="cn"><span>' + esc(c.nom) + ' <span class="hr">(' + esc(c.horaire) + ')</span></span>' + (!r.parAdmin && r.creeLe && Date.parse(r.creeLe) > recent ? '<span class="neuf">Nouveau</span>' : '') + '</span>' +
+          '<span class="cn"><span>' + esc(c.nom) + ' <span class="hr">(' + esc(c.horaire) + ')</span></span>' + (r.statut === 'Terminée' ? '<span class="fini">✓ Terminée</span>' : !r.parAdmin && r.creeLe && Date.parse(r.creeLe) > recent ? '<span class="neuf">Nouveau</span>' : '') + '</span>' +
           '<b>' + esc(r.nom) + '</b>' +
           '<span class="ad">' + esc(rueDe(r)) + (cpVille(r) ? '<br>' + esc(cpVille(r)) : '') + '</span>' +
           (r.email ? '<span class="ml">' + esc(r.email) + '</span>' : '') +
